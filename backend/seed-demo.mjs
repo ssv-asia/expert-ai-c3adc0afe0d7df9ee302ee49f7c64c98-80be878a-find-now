@@ -3,7 +3,6 @@
 //   env: CF_ACCOUNT_ID [CF_API_TOKEN]; run with NODE_USE_ENV_PROXY=1 behind a proxy.
 // Re-running replaces the demo library's records.
 import { readFileSync } from 'node:fs';
-import { createHash, pbkdf2Sync, randomBytes } from 'node:crypto';
 
 const A = process.env.CF_ACCOUNT_ID;
 const B = 'https://api.cloudflare.com/client/v4';
@@ -22,10 +21,7 @@ const dbId = dbs.find((d) => d.name === 'findnow').uuid;
 const q = (sql, params = []) => cf('POST', `/accounts/${A}/d1/database/${dbId}/query`, { sql, params });
 const batch = (stmts) => cf('POST', `/accounts/${A}/d1/database/${dbId}/query`, { batch: stmts });
 
-const key = pbkdf2Sync('finddemo', 'findnow:demo@ssv.asia', 310000, 32, 'sha256').toString('hex');
-const salt = randomBytes(12).toString('hex');
-const hash = createHash('sha256').update(`${salt}:${key}`).digest('hex');
-await q("INSERT INTO users(id,email,name,salt,hash,iters,demo,created_at) VALUES ('demo-user','demo@ssv.asia','Demo',?,?,1,1,?) ON CONFLICT(email) DO UPDATE SET salt=excluded.salt, hash=excluded.hash, demo=1", [salt, hash, Date.now()]);
+await q("INSERT INTO users(id,email,name,salt,hash,iters,demo,created_at) VALUES ('demo-user','demo@ssv.asia','Demo','','',0,1,?) ON CONFLICT(email) DO UPDATE SET demo=1", [Date.now()]);
 await q("INSERT OR IGNORE INTO libraries(id,name,owner_id,invite,seq,created_at) VALUES (?,'Demo library','demo-user',NULL,0,?)", [DEMO_LIB, Date.now()]);
 await q("INSERT OR IGNORE INTO members(library_id,user_id,role,joined_at) VALUES (?,'demo-user','owner',?)", [DEMO_LIB, Date.now()]);
 await q('DELETE FROM records WHERE library_id = ?', [DEMO_LIB]);
