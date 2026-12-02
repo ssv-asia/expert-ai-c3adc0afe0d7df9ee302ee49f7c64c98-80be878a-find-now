@@ -52,3 +52,14 @@ Time estimates are deliberately omitted until scope decisions are made.
   5. Label print settings (layout, size, copies).
   6. Cut-outs on web via an in-browser model (see below), then Apple Vision on iOS.
   7. Accounts and cloud sync (Supabase) so web data is not browser-only.
+
+## Status after the v1 web push
+Done and browser-tested (see `app/e2e`): instant home with outline search, view filters and sorts, expiring filter; on-device naming (category + OCR + brand dictionary), kind detection, split-into-items, cut-outs; tracking (last seen, status, expiry, people, history); typed fields; QR labels and web QR scanning (decoder served locally); backup zip with photos, cut-outs and tracking; demo library; offline use after one visit; bundled fonts; app icon.
+
+Not done / needs something that does not exist yet:
+- **Live sharing between people and phones.** Needs an online backend (accounts, sync). Today everything is on one device; people are names recorded in history, and the backup file is how data moves.
+- **Real-device verification** on iPhone Safari (camera, Add to Home Screen, install prompt) and Android Chrome.
+- **Naming accuracy on real products** has only been measured on synthetic and single sample photos. Collect real photos before claiming a number.
+- **Multi-object splitting** is a heuristic over the cut-out model's mask; unverified on real cluttered photos.
+- **iOS app build** (EAS) is not produced; the web app is the product for now.
+- **find.ssv.asia**: the DNS record is correct (grey-cloud CNAME to ssv-asia.github.io) and the Pages deploy succeeds; GitHub's custom-domain check could not be inspected from the build sandbox.
