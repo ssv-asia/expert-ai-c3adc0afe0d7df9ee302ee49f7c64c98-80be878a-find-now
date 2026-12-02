@@ -9,3 +9,5 @@ Status: planning. No app code yet.
 - [Competitor research](docs/02-research.md) – BoxRay and BoxOrganizer (UX teardown pending screenshots)
 - [Technical spec](docs/03-tech.md) – stack, schema, open decisions
 - [Roadmap](docs/04-roadmap.md) – builds and blocking questions
+
+Companion docs (kept consistent with `docs/`): see the [index](index.md) for the overview, MVP spec, plans, recognition spec, AI principles, automation roles, evaluation dataset plan and library list.
