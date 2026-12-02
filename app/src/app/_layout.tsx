@@ -59,6 +59,7 @@ export default function RootLayout() {
           <Stack.Screen name="search" options={{ title: 'Search', headerShown: false, animation: 'fade' }} />
           <Stack.Screen name="capture" options={{ headerShown: false, presentation: 'fullScreenModal' }} />
           <Stack.Screen name="edit" options={{ presentation: 'modal', title: 'Edit' }} />
+          <Stack.Screen name="fields" options={{ presentation: 'modal', title: 'Fields' }} />
           <Stack.Screen name="move" options={{ presentation: 'modal', title: 'Move to…' }} />
           <Stack.Screen name="label" options={{ presentation: 'modal', title: 'QR Label' }} />
         </Stack>

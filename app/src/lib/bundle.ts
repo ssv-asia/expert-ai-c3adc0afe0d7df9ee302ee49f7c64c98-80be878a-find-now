@@ -19,7 +19,7 @@ Import this file back through Find Now > Settings > Import. Nothing here needs F
  * Photos are already compressed, so they are stored without recompression.
  */
 export async function exportBackupZip(rootId: string | null): Promise<number> {
-  const { title, rows, nodes } = await collectExport(rootId);
+  const { title, rows, nodes, fields } = await collectExport(rootId);
   const files: Zippable = {};
   for (let i = 0; i < rows.length; i++) {
     const uri = rows[i].photo_uri;
@@ -30,7 +30,7 @@ export async function exportBackupZip(rootId: string | null): Promise<number> {
     nodes[i].photo = path;
     files[path] = [b64ToBytes(b64), { level: 0 }];
   }
-  const payload: ExportFile = { format: FORMAT, version: VERSION, exported_at: Date.now(), nodes };
+  const payload: ExportFile = { format: FORMAT, version: VERSION, exported_at: Date.now(), fields, nodes };
   files['inventory.json'] = strToU8(JSON.stringify(payload, null, 2));
   files['README.txt'] = strToU8(README);
   const zip = zipSync(files);

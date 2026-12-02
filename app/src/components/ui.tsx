@@ -187,20 +187,30 @@ const styles = StyleSheet.create({
   },
 });
 
-export type SortMode = 'manual' | 'name' | 'recent';
-const SORT_LABEL: Record<SortMode, string> = { manual: 'Manual', name: 'Name A–Z', recent: 'Recently edited' };
+export type SortMode = string; // 'manual' | 'name' | 'recent' | `field:<id>:n|t`
+const SORT_LABEL: Record<string, string> = { manual: 'Manual', name: 'Name A–Z', recent: 'Recently edited' };
 
-/** Small "Sort: …" control that opens a choice dialog. */
-export function SortButton({ value, onChange }: { value: SortMode; onChange: (v: SortMode) => void }) {
+/** Small "Sort: …" control that opens a choice dialog. `extra` adds per-field sort options. */
+export function SortButton({
+  value,
+  onChange,
+  extra = [],
+}: {
+  value: SortMode;
+  onChange: (v: SortMode) => void;
+  extra?: { key: string; label: string }[];
+}) {
   const theme = useTheme();
+  const options = [
+    ...Object.entries(SORT_LABEL).map(([key, label]) => ({ key, label })),
+    ...extra,
+  ];
+  const current = options.find((o) => o.key === value)?.label ?? 'Manual';
   return (
     <PressableScale
       onPress={() =>
         dialog('Sort by', undefined, [
-          ...(Object.keys(SORT_LABEL) as SortMode[]).map((k) => ({
-            text: (k === value ? '✓ ' : '') + SORT_LABEL[k],
-            onPress: () => onChange(k),
-          })),
+          ...options.map((o) => ({ text: (o.key === value ? '✓ ' : '') + o.label, onPress: () => onChange(o.key) })),
           { text: 'Cancel', style: 'cancel' as const },
         ])
       }
@@ -208,7 +218,7 @@ export function SortButton({ value, onChange }: { value: SortMode; onChange: (v:
       scaleTo={0.96}
       style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
       <SymbolView name="arrow.up.arrow.down" size={13} tintColor={theme.textSecondary} />
-      <Text style={{ color: theme.textSecondary, fontSize: 13, fontWeight: '600' }}>{SORT_LABEL[value]}</Text>
+      <Text style={{ color: theme.textSecondary, fontSize: 13, fontWeight: '600' }}>{current}</Text>
     </PressableScale>
   );
 }

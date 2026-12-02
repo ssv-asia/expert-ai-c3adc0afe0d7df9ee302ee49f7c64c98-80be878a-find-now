@@ -6,7 +6,10 @@ import React, { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
+import { FieldInputs } from '@/components/field-inputs';
 import { Button, Chip, PressableScale } from '@/components/ui';
+import { useQuery } from '@/db';
+import { getFieldValues, getRootId, listFieldsForNode, setFieldValues, type FieldDef } from '@/db/fields';
 import { createNode, getNode, getTags, normalizeTag, setTags as saveTags, updateNode } from '@/db/nodes';
 import { KIND_LABEL, NODE_KINDS, defaultChildKind, type NodeKind } from '@/db/types';
 import { useTheme } from '@/hooks/use-theme';
@@ -30,6 +33,13 @@ export default function EditScreen() {
   const [tags, setTags] = useState<string[]>([]);
   const [tagDraft, setTagDraft] = useState('');
   const [saving, setSaving] = useState(false);
+  const [values, setValues] = useState<Record<string, string>>({});
+  // Live, so fields added through "Manage fields" appear here when you come back.
+  const targetId = id || pid || '';
+  const { data: defsData } = useQuery(() => (targetId ? listFieldsForNode(targetId) : Promise.resolve([] as FieldDef[])), [targetId]);
+  const { data: rootData } = useQuery(() => (targetId ? getRootId(targetId) : Promise.resolve(null)), [targetId]);
+  const defs = defsData ?? [];
+  const rootId = rootData ?? null;
   const uri = usePhotoUri(photo);
 
   useEffect(() => {
@@ -44,6 +54,7 @@ export default function EditScreen() {
       setPhoto(n.photo_uri);
       setOldPhoto(n.photo_uri);
       setTags(await getTags(id));
+      setValues(await getFieldValues(id));
       setLoaded(true);
     })();
   }, [id]);
@@ -90,9 +101,10 @@ export default function EditScreen() {
           ...(photo !== oldPhoto ? { cutout_uri: null } : {}),
         });
         await saveTags(id, tags);
+        await setFieldValues(id, defs, values);
         if (oldPhoto && oldPhoto !== photo) deletePhotoFile(oldPhoto);
       } else {
-        await createNode({
+        const created = await createNode({
           parent_id: pid ? pid : null,
           kind,
           name: finalName,
@@ -101,6 +113,7 @@ export default function EditScreen() {
           photo_uri: photo,
           tags,
         });
+        if (defs.length) await setFieldValues(created.id, defs, values);
       }
       router.back();
     } catch (e) {
@@ -211,6 +224,13 @@ export default function EditScreen() {
               style={inputStyle}
             />
           </View>
+
+          <FieldInputs defs={defs} values={values} onChange={(fid, v) => setValues((cur) => ({ ...cur, [fid]: v }))} />
+          {rootId ? (
+            <PressableScale onPress={() => router.push({ pathname: '/fields', params: { rootId } })} accessibilityLabel="Manage fields" style={{ alignSelf: 'flex-start' }}>
+              <Text style={{ color: theme.textSecondary, fontSize: 15, fontWeight: '600' }}>{defs.length ? 'Manage fields' : '+ Add custom fields (value, date, serial …)'}</Text>
+            </PressableScale>
+          ) : null}
 
           <View style={{ gap: 6 }}>
             <ThemedText type="smallBold" themeColor="textSecondary">NOTES</ThemedText>

@@ -9,6 +9,7 @@ import { NodeGrid, openNode } from '@/components/node-views';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Chip, EmptyState, KindIcon, PressableScale, SectionHeader, SortButton, type SortMode } from '@/components/ui';
 import { useQuery } from '@/db';
+import { displayValue, getFieldValues, listFieldsForNode } from '@/db/fields';
 import { deleteNode, getChildTagCounts, getNode, getPath, getTags, listChildren, updateNode } from '@/db/nodes';
 import { KIND_LABEL } from '@/db/types';
 import { useTheme } from '@/hooks/use-theme';
@@ -48,6 +49,9 @@ export default function NodeDetail() {
   const { data: allChildren } = useQuery(() => listChildren(id), [id]);
   const { data: children } = useQuery(() => listChildren(id, { tag: filterTag, sort }), [id, filterTag, sort]);
   const { data: childTags } = useQuery(() => getChildTagCounts(id), [id]);
+  const { data: defs } = useQuery(() => listFieldsForNode(id), [id]);
+  const { data: fieldValues } = useQuery(() => getFieldValues(id), [id]);
+  const sortExtra = (defs ?? []).map((d) => ({ key: `field:${d.id}:${d.type === 'number' ? 'n' : 't'}`, label: `By ${d.name}` }));
   const { data: tags } = useQuery(() => getTags(id), [id]);
   const cut = usePhotoUri(node?.cutout_uri);
   const photo = usePhotoUri(node?.photo_uri);
@@ -164,6 +168,13 @@ export default function NodeDetail() {
             </View>
           ) : null}
 
+          {(defs ?? []).filter((d) => fieldValues?.[d.id] !== undefined).map((d) => (
+            <View key={d.id} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: theme.border }}>
+              <ThemedText themeColor="textSecondary">{d.name}</ThemedText>
+              <ThemedText style={{ fontWeight: '600', flexShrink: 1, textAlign: 'right' }}>{displayValue(d.type, fieldValues![d.id])}</ThemedText>
+            </View>
+          ))}
+
           {node.notes ? <ThemedText themeColor="textSecondary">{node.notes}</ThemedText> : null}
         </View>
 
@@ -177,7 +188,7 @@ export default function NodeDetail() {
 
         <SectionHeader
           title={allChildren && allChildren.length > 0 ? `Inside · ${allChildren.length}` : 'Inside'}
-          right={allChildren && allChildren.length > 1 ? <SortButton value={sort} onChange={setSort} /> : undefined}
+          right={allChildren && allChildren.length > 1 ? <SortButton value={sort} onChange={setSort} extra={sortExtra} /> : undefined}
         />
         {childTags && childTags.length > 0 ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 16, paddingBottom: 14 }}>

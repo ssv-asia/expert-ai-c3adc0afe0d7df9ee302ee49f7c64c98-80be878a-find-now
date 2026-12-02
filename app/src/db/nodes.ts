@@ -8,7 +8,8 @@ import type { NodeInput, NodeRow, NodeWithCount } from './types';
 
 const LIVE = 'deleted_at IS NULL';
 
-export type ChildSort = 'manual' | 'name' | 'recent';
+/** 'manual' | 'name' | 'recent' | `field:<id>:n` (numeric) | `field:<id>:t` (text or date). */
+export type ChildSort = string;
 
 export async function listChildren(
   parentId: string | null,
@@ -21,12 +22,16 @@ export async function listChildren(
     conds.push('EXISTS (SELECT 1 FROM tags t WHERE t.node_id = n.id AND t.tag = ?)');
     args.push(opts.tag);
   }
-  const order =
-    opts.sort === 'name'
-      ? 'LOWER(n.name) ASC'
-      : opts.sort === 'recent'
-        ? 'n.updated_at DESC'
-        : 'n.sort ASC, n.created_at ASC';
+  let order = 'n.sort ASC, n.created_at ASC';
+  if (opts.sort === 'name') order = 'LOWER(n.name) ASC';
+  else if (opts.sort === 'recent') order = 'n.updated_at DESC';
+  else if (opts.sort?.startsWith('field:')) {
+    const [, fieldId, kind] = opts.sort.split(':');
+    const val = `(SELECT fv.value FROM field_values fv WHERE fv.node_id = n.id AND fv.field_id = ?)`;
+    // Items without a value go last.
+    order = `(${val} IS NULL) ASC, ${kind === 'n' ? `CAST(${val} AS REAL)` : `LOWER(${val})`} ASC, LOWER(n.name) ASC`;
+    args.push(fieldId, fieldId);
+  }
   return db.getAllAsync<NodeWithCount>(
     `SELECT n.*, (SELECT COUNT(*) FROM nodes c WHERE c.parent_id = n.id AND c.deleted_at IS NULL) AS child_count
      FROM nodes n WHERE ${conds.join(' AND ')} ORDER BY ${order}`,
@@ -245,6 +250,8 @@ export async function wipeAll() {
   }
   await db.withTransactionAsync(async () => {
     await db.runAsync('DELETE FROM tags');
+    await db.runAsync('DELETE FROM field_values');
+    await db.runAsync('DELETE FROM field_defs');
     await db.runAsync('DELETE FROM nodes');
   });
   notifyDataChanged();
@@ -268,9 +275,10 @@ export async function search(
     conds.push(
       `(LOWER(n.name) LIKE ? ESCAPE '\\' OR LOWER(IFNULL(n.notes,'')) LIKE ? ESCAPE '\\'
         OR LOWER(IFNULL(n.code,'')) LIKE ? ESCAPE '\\'
+        OR EXISTS (SELECT 1 FROM field_values fv WHERE fv.node_id = n.id AND LOWER(fv.value) LIKE ? ESCAPE '\\')
         OR EXISTS (SELECT 1 FROM tags t WHERE t.node_id = n.id AND t.tag LIKE ? ESCAPE '\\'))`,
     );
-    args.push(like, like, like, like);
+    args.push(like, like, like, like, like);
   }
   if (tag) {
     conds.push('EXISTS (SELECT 1 FROM tags t WHERE t.node_id = n.id AND t.tag = ?)');

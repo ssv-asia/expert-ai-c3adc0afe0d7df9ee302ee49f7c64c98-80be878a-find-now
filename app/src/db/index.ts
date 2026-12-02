@@ -46,6 +46,24 @@ const MIGRATIONS: string[] = [
   `,
   // v2: short box codes (A05) shown like BoxRay
   `ALTER TABLE nodes ADD COLUMN code TEXT;`,
+  // v3: typed custom fields, defined once per top-level place
+  `
+  CREATE TABLE IF NOT EXISTS field_defs (
+    id TEXT PRIMARY KEY NOT NULL,
+    root_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    type TEXT NOT NULL,
+    sort INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE INDEX IF NOT EXISTS idx_field_defs_root ON field_defs(root_id);
+  CREATE TABLE IF NOT EXISTS field_values (
+    node_id TEXT NOT NULL,
+    field_id TEXT NOT NULL,
+    value TEXT,
+    PRIMARY KEY (node_id, field_id)
+  );
+  CREATE INDEX IF NOT EXISTS idx_field_values_field ON field_values(field_id);
+  `,
 ];
 
 async function migrate(db: Db) {

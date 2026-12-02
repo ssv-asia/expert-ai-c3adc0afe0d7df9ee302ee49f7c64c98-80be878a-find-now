@@ -1,5 +1,7 @@
 import * as Crypto from 'expo-crypto';
 
+import { allFieldValues, ensureField, FIELD_TYPES, listAllFields, listFieldsForNode, setFieldValueRaw, type FieldType } from '@/db/fields';
+import { rootOf } from '@/db/codes';
 import { getAllNodes, getDescendants, getNode, getPath, createNode, pathLabel } from '@/db/nodes';
 import { getDb, notifyDataChanged } from '@/db';
 import { NODE_KINDS, type NodeKind, type NodeRow } from '@/db/types';
@@ -23,6 +25,8 @@ type ExportNode = {
   created_at: number;
   tags: string[];
   updated_at?: number;
+  /** Typed custom field values, keyed by the field id listed in the file's `fields`. */
+  attrs?: Record<string, string>;
   /** Inline base64 photo (v1 files and the lightweight JSON export). */
   photo_b64?: string;
   /** Path of the photo file inside a backup zip (v2 bundle). */
@@ -30,7 +34,8 @@ type ExportNode = {
 };
 
 export type ExportNode_ = ExportNode;
-export type ExportFile = { format: typeof FORMAT; version: number; exported_at: number; nodes: ExportNode[] };
+export type ExportField = { id: string; name: string; type: FieldType };
+export type ExportFile = { format: typeof FORMAT; version: number; exported_at: number; fields?: ExportField[]; nodes: ExportNode[] };
 
 async function tagsByNode(): Promise<Map<string, string[]>> {
   const db = await getDb();
@@ -51,7 +56,7 @@ function safeName(s: string) {
 const writeAndShare = shareTextFile;
 
 /** Everything needed to write an export: the nodes (as plain text fields) and their rows. */
-export async function collectExport(rootId: string | null): Promise<{ title: string; rows: NodeRow[]; nodes: ExportNode[] }> {
+export async function collectExport(rootId: string | null): Promise<{ title: string; rows: NodeRow[]; nodes: ExportNode[]; fields: ExportField[] }> {
   const tags = await tagsByNode();
   let rows: NodeRow[];
   let title = 'Inventory';
@@ -75,7 +80,20 @@ export async function collectExport(rootId: string | null): Promise<{ title: str
     updated_at: n.updated_at,
     tags: tags.get(n.id) ?? [],
   }));
-  return { title, rows, nodes };
+  const defs = rootId === null ? await listAllFields() : await listFieldsForNode(rootId);
+  const fields: ExportField[] = defs.map((d) => ({ id: d.id, name: d.name, type: d.type }));
+  if (fields.length) {
+    const values = await allFieldValues();
+    const known = new Set(fields.map((f) => f.id));
+    nodes.forEach((n) => {
+      const v = values.get(n.id);
+      if (!v) return;
+      const attrs: Record<string, string> = {};
+      for (const [fid, val] of Object.entries(v)) if (known.has(fid)) attrs[fid] = val;
+      if (Object.keys(attrs).length) n.attrs = attrs;
+    });
+  }
+  return { title, rows, nodes, fields };
 }
 
 export function exportFileName(title: string, ext: string) {
@@ -84,7 +102,7 @@ export function exportFileName(title: string, ext: string) {
 
 /** Share a whole inventory (rootId null) or one box/room with everything inside it, as one JSON file. */
 export async function shareInventoryJson(rootId: string | null, includePhotos: boolean) {
-  const { title, rows, nodes } = await collectExport(rootId);
+  const { title, rows, nodes, fields } = await collectExport(rootId);
   if (includePhotos) {
     for (let i = 0; i < rows.length; i++) {
       const uri = rows[i].photo_uri;
@@ -93,7 +111,7 @@ export async function shareInventoryJson(rootId: string | null, includePhotos: b
       if (b64) nodes[i].photo_b64 = b64;
     }
   }
-  const payload: ExportFile = { format: FORMAT, version: VERSION, exported_at: Date.now(), nodes };
+  const payload: ExportFile = { format: FORMAT, version: VERSION, exported_at: Date.now(), fields, nodes };
   await writeAndShare(`${safeName(title)}.findnow.json`, JSON.stringify(payload), 'application/json', 'public.json');
   if (rootId === null && includePhotos) await setLastBackup(Date.now());
   return nodes.length;
@@ -126,11 +144,19 @@ export async function shareInventoryCsv(rootId: string | null) {
     }
     return parts.join(' > ');
   };
-  const header = ['path', 'name', 'kind', 'quantity', 'tags', 'notes', 'id'];
-  const lines = [header.join(',')];
+  const allDefs = await listAllFields();
+  const fieldNames = Array.from(new Set(allDefs.map((d) => d.name)));
+  const byFieldId = new Map(allDefs.map((d) => [d.id, d.name]));
+  const values = await allFieldValues();
+  const header = ['path', 'name', 'kind', 'quantity', 'tags', 'notes', 'id', ...fieldNames];
+  const lines = [header.map(csvCell).join(',')];
   for (const n of nodes) {
     lines.push(
-      [pathOf(n), n.name, n.kind, n.qty, (tags.get(n.id) ?? []).join('; '), n.notes, n.id].map(csvCell).join(','),
+      (() => {
+        const own: Record<string, string> = {};
+        for (const [fid, v] of Object.entries(values.get(n.id) ?? {})) own[byFieldId.get(fid) ?? ''] = v;
+        return [pathOf(n), n.name, n.kind, n.qty, (tags.get(n.id) ?? []).join('; '), n.notes, n.id, ...fieldNames.map((f) => own[f] ?? '')].map(csvCell).join(',');
+      })(),
     );
   }
   await writeAndShare(`${safeName(title)}.csv`, lines.join('\n'), 'text/csv', 'public.comma-separated-values-text');
@@ -179,6 +205,24 @@ export async function applyImport(
       { id: idMap.get(n.id)!, silent: true },
     );
     added += 1;
+  }
+  // Typed fields: find or create each field inside the place the node now lives in.
+  const defsById = new Map((data.fields ?? []).map((f) => [f.id, f]));
+  const db = await getDb();
+  for (const n of ordered) {
+    if (!n.attrs) continue;
+    const newId = idMap.get(n.id)!;
+    const root = await rootOf(db, newId);
+    if (!root) continue;
+    for (const [fid, raw] of Object.entries(n.attrs)) {
+      const f = defsById.get(fid);
+      if (!f || !(FIELD_TYPES as readonly string[]).includes(f.type)) continue;
+      try {
+        await setFieldValueRaw(newId, await ensureField(root, f.name, f.type), String(raw));
+      } catch {
+        // a clash we cannot resolve: skip this value, keep importing
+      }
+    }
   }
   notifyDataChanged();
   return added;
