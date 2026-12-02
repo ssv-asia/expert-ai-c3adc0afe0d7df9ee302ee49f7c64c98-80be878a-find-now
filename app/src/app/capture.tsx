@@ -24,7 +24,8 @@ import { NODE_KINDS, KIND_LABEL, defaultChildKind, type NodeKind } from '@/db/ty
 import { useTheme } from '@/hooks/use-theme';
 import { savePhoto } from '@/lib/photos';
 import { autoCutout } from '@/lib/cutout-job';
-import { localMlSupported } from '@/lib/ml';
+import { localMlSupported, warmUpMl } from '@/lib/ml';
+import { warmUpOcr } from '@/lib/ocr';
 import { getLocalAi } from '@/lib/settings';
 import { analyzePhoto, splitIntoItems } from '@/lib/analyze';
 import type { Blob2 } from '@/lib/ml';
@@ -63,6 +64,11 @@ export default function CaptureScreen() {
   const [kindNote, setKindNote] = useState<string | null>(null);
   const [splitting, setSplitting] = useState<string | null>(null);
   const runId = useRef(0);
+
+  useEffect(() => {
+    // Get the on-device models ready while the camera is open, so naming the photo is instant.
+    if (localMlSupported) getLocalAi().then((on) => { if (on) { warmUpMl(); warmUpOcr(); } });
+  }, []);
 
   useEffect(() => {
     if (parentId) getNode(parentId).then((n) => (parentNameRef.current = n?.name || undefined));
