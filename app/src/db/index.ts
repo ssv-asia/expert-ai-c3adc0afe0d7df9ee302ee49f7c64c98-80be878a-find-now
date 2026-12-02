@@ -88,6 +88,19 @@ const MIGRATIONS: string[] = [
   CREATE INDEX IF NOT EXISTS idx_events_node ON events(node_id, at);
   CREATE INDEX IF NOT EXISTS idx_events_at ON events(at);
   `,
+  // v5: sync bookkeeping. What was last sent/received per record, and which events still need sending.
+  `
+  ALTER TABLE events ADD COLUMN synced INTEGER NOT NULL DEFAULT 0;
+  CREATE TABLE IF NOT EXISTS sync_state (
+    key TEXT PRIMARY KEY NOT NULL,
+    hash TEXT,
+    v INTEGER NOT NULL DEFAULT 0,
+    photo_uri TEXT,
+    cutout_uri TEXT,
+    photo_rev TEXT,
+    cutout_rev TEXT
+  );
+  `,
 ];
 
 async function migrate(db: Db) {
