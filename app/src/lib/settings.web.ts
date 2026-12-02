@@ -56,3 +56,12 @@ export async function requestPersistentStorage(): Promise<boolean | null> {
     return null;
   }
 }
+
+const KEY_LOCAL_AI = 'findnow.localAi';
+/** Opt-in: on-device smart features download about 16 MB the first time they are used. Default off. */
+export async function getLocalAi(): Promise<boolean> {
+  return get(KEY_LOCAL_AI) === 'on';
+}
+export async function setLocalAi(on: boolean) {
+  set(KEY_LOCAL_AI, on ? 'on' : 'off');
+}

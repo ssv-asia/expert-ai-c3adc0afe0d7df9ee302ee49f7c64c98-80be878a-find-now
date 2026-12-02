@@ -17,24 +17,26 @@ import { showAddMenu } from '@/lib/add-menu';
 import { shareInventoryCsv, shareInventoryJson } from '@/lib/exchange';
 import { usePhotoUri } from '@/lib/photos';
 import { dialog } from '@/lib/dialog';
+import { makeCutoutNow, removeCutout } from '@/lib/cutout-job';
+import { localMlSupported } from '@/lib/ml';
 import { timeAgo } from '@/lib/time';
 
 function Action({ icon, label, onPress, danger }: { icon: SFSymbol; label: string; onPress: () => void; danger?: boolean }) {
   const theme = useTheme();
   return (
-    <PressableScale onPress={onPress} style={{ alignItems: 'center', gap: 6, width: 72 }} accessibilityLabel={label}>
+    <PressableScale onPress={onPress} style={{ alignItems: 'center', gap: 6, width: 60 }} accessibilityLabel={label}>
       <View
         style={{
-          width: 52,
-          height: 52,
-          borderRadius: 26,
+          width: 48,
+          height: 48,
+          borderRadius: 24,
           backgroundColor: theme.backgroundElement,
           alignItems: 'center',
           justifyContent: 'center',
         }}>
         <SymbolView name={icon} size={22} tintColor={danger ? theme.danger : theme.text} />
       </View>
-      <Text style={{ fontSize: 12, color: danger ? theme.danger : theme.text }}>{label}</Text>
+      <Text style={{ fontSize: 11, color: danger ? theme.danger : theme.text }} numberOfLines={1}>{label}</Text>
     </PressableScale>
   );
 }
@@ -46,6 +48,7 @@ export default function NodeDetail() {
   const { data: path } = useQuery(() => getPath(id), [id]);
   const [filterTag, setFilterTag] = useState<string | null>(null);
   const [sort, setSort] = useState<SortMode>('manual');
+  const [cutting, setCutting] = useState(false);
   const { data: allChildren } = useQuery(() => listChildren(id), [id]);
   const { data: children } = useQuery(() => listChildren(id, { tag: filterTag, sort }), [id, filterTag, sort]);
   const { data: childTags } = useQuery(() => getChildTagCounts(id), [id]);
@@ -179,6 +182,28 @@ export default function NodeDetail() {
         </View>
 
         <View style={{ flexDirection: 'row', justifyContent: 'space-around', paddingHorizontal: 8, paddingBottom: 8 }}>
+          {localMlSupported && node.photo_uri ? (
+            node.cutout_uri ? (
+              <Action icon="photo.badge.checkmark" label="Original" onPress={() => removeCutout(node.id, node.cutout_uri!)} />
+            ) : (
+              <Action
+                icon="scissors"
+                label={cutting ? 'Working…' : 'Cut out'}
+                onPress={async () => {
+                  if (cutting) return;
+                  setCutting(true);
+                  try {
+                    const done = await makeCutoutNow(node.id, node.photo_uri!, node.cutout_uri);
+                    if (!done) dialog('No cut-out', 'Could not find a clear object in this photo.');
+                  } catch (e) {
+                    dialog('Cut-out failed', e instanceof Error ? e.message : String(e));
+                  } finally {
+                    setCutting(false);
+                  }
+                }}
+              />
+            )
+          ) : null}
           <Action icon="pencil" label="Edit" onPress={() => router.push({ pathname: '/edit', params: { id: node.id } })} />
           <Action icon="arrow.up.right.square" label="Move" onPress={() => router.push({ pathname: '/move', params: { id: node.id } })} />
           <Action icon="qrcode" label="Label" onPress={() => router.push({ pathname: '/label', params: { id: node.id } })} />

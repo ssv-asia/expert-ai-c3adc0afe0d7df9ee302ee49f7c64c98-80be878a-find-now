@@ -1,5 +1,6 @@
+import { classifyLocal, localMlSupported } from './ml';
 import { makeBase64Thumb } from './photos';
-import { getApiKey } from './settings';
+import { getApiKey, getLocalAi } from './settings';
 
 export type Suggestion = {
   name: string;
@@ -25,7 +26,19 @@ export class SuggestUnavailable extends Error {}
  */
 export async function suggestName(imageUri: string, ctx: SuggestContext = {}): Promise<Suggestion> {
   const key = await getApiKey();
-  if (!key) throw new SuggestUnavailable('No API key set. Add one in Settings to enable suggestions.');
+  if (!key) {
+    // No key: use the free on-device model (web) if the user has switched it on.
+    if (localMlSupported && (await getLocalAi())) {
+      const hit = await classifyLocal(imageUri);
+      if (!hit) throw new SuggestUnavailable('Not sure what this is. Type a name instead.');
+      return { name: hit.name, tags: [] };
+    }
+    throw new SuggestUnavailable(
+      localMlSupported
+        ? 'Turn on on-device smart features in Settings for automatic names.'
+        : 'No API key set. Add one in Settings to enable suggestions.',
+    );
+  }
 
   const b64 = await makeBase64Thumb(imageUri, 768);
   const where = ctx.parentName ? ` It is being added inside "${ctx.parentName}".` : '';

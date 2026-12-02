@@ -23,7 +23,9 @@ import { createNode, getNode } from '@/db/nodes';
 import { NODE_KINDS, KIND_LABEL, defaultChildKind, type NodeKind } from '@/db/types';
 import { useTheme } from '@/hooks/use-theme';
 import { savePhoto } from '@/lib/photos';
-import { getAutoSuggest, getApiKey } from '@/lib/settings';
+import { autoCutout } from '@/lib/cutout-job';
+import { localMlSupported } from '@/lib/ml';
+import { getAutoSuggest, getApiKey, getLocalAi } from '@/lib/settings';
 import { suggestName, SuggestUnavailable } from '@/lib/suggest';
 import { dialog } from '@/lib/dialog';
 
@@ -73,9 +75,10 @@ export default function CaptureScreen() {
 
   const startSuggest = useCallback(async (uri: string) => {
     const mine = ++runId.current;
-    const [auto, key] = await Promise.all([getAutoSuggest(), getApiKey()]);
-    if (!auto || !key) {
-      setSuggestNote(key ? null : 'Add an API key in Settings for automatic names.');
+    const [auto, key, local] = await Promise.all([getAutoSuggest(), getApiKey(), getLocalAi()]);
+    if (!auto) return;
+    if (!key && !(localMlSupported && local)) {
+      setSuggestNote(localMlSupported ? 'Turn on on-device smart features in Settings for automatic names.' : 'Add an API key in Settings for automatic names.');
       return;
     }
     setSuggesting(true);
@@ -140,7 +143,7 @@ export default function CaptureScreen() {
       setSaving(true);
       try {
         const rel = await savePhoto(photoUri);
-        await createNode({
+        const created = await createNode({
           parent_id: parentId,
           kind,
           name: name.trim() || 'Untitled',
@@ -148,6 +151,7 @@ export default function CaptureScreen() {
           qty: kind === 'item' ? qty : 1,
           tags,
         });
+        autoCutout(created.id, rel); // background; never blocks saving
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
         if (another) {
           setSavedCount((c) => c + 1);

@@ -18,6 +18,8 @@ const MAP: Partial<Record<string, IonName>> = {
   'plus.circle.fill': 'add-circle',
   'xmark.circle.fill': 'close-circle',
   'arrow.up.arrow.down': 'swap-vertical',
+  scissors: 'cut-outline',
+  'photo.badge.checkmark': 'image-outline',
   xmark: 'close',
   minus: 'remove',
   checkmark: 'checkmark',

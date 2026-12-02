@@ -5,8 +5,8 @@ import { idbDelete, idbGet, idbPut } from './idb';
 const PHOTO_DIR = 'photos';
 const urlCache = new Map<string, string>();
 
-function newRel() {
-  return `${PHOTO_DIR}/${crypto.randomUUID()}.jpg`;
+function newRel(ext = 'jpg') {
+  return `${PHOTO_DIR}/${crypto.randomUUID()}.${ext}`;
 }
 
 /** Sync lookup of an already-loaded photo URL. Prefer usePhotoUri in components. */
@@ -104,5 +104,12 @@ export async function writePhotoFromBase64(b64: string): Promise<string> {
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
   const rel = newRel();
   await idbPut('photos', rel, new Blob([bytes], { type: 'image/jpeg' }));
+  return rel;
+}
+
+/** Store an image blob (for example a PNG cut-out) and return its stored path. */
+export async function saveBlobPhoto(blob: Blob, ext: 'png' | 'jpg' = 'png'): Promise<string> {
+  const rel = newRel(ext);
+  await idbPut('photos', rel, blob);
   return rel;
 }

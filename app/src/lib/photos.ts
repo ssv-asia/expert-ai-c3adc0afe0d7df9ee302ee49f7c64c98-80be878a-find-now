@@ -73,3 +73,8 @@ export async function writePhotoFromBase64(b64: string): Promise<string> {
 export function usePhotoUri(rel: string | null | undefined): string | undefined {
   return photoUrl(rel);
 }
+
+/** Web only (used by the on-device cut-out); native builds do not store blobs this way. */
+export async function saveBlobPhoto(_blob: Blob, _ext: 'png' | 'jpg' = 'png'): Promise<string> {
+  throw new Error('Not supported on this platform.');
+}

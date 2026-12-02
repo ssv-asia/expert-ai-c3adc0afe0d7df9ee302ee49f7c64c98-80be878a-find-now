@@ -51,3 +51,8 @@ export async function setLastBackup(ms: number) {
 export async function requestPersistentStorage(): Promise<boolean | null> {
   return null;
 }
+
+export async function getLocalAi(): Promise<boolean> {
+  return false;
+}
+export async function setLocalAi(_on: boolean) {}

@@ -13,8 +13,9 @@ import { useQuery } from '@/db';
 import { useTheme } from '@/hooks/use-theme';
 import { exportBackupZip, importBackupFile } from '@/lib/bundle';
 import { shareInventoryCsv, shareInventoryJson } from '@/lib/exchange';
-import { getApiKey, getAutoSuggest, getLastBackup, requestPersistentStorage, setApiKey, setAutoSuggest } from '@/lib/settings';
+import { getApiKey, getAutoSuggest, getLastBackup, getLocalAi, requestPersistentStorage, setApiKey, setAutoSuggest, setLocalAi } from '@/lib/settings';
 import { dialog } from '@/lib/dialog';
+import { localMlSupported } from '@/lib/ml';
 
 function Row({
   icon,
@@ -33,13 +34,8 @@ function Row({
 }) {
   const theme = useTheme();
   const tint = danger ? theme.danger : theme.accent;
-  return (
-    <PressableScale
-      onPress={onPress}
-      disabled={!onPress}
-      haptic={!!onPress}
-      scaleTo={0.99}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14 }}>
+  const content = (
+    <>
       <View
         style={{
           width: 32,
@@ -56,6 +52,14 @@ function Row({
         {subtitle ? <ThemedText themeColor="textSecondary" type="small">{subtitle}</ThemedText> : null}
       </View>
       {right}
+    </>
+  );
+  const rowStyle = { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14 } as const;
+  // A row with no action is a plain view: a disabled button would mark its switch as disabled too.
+  if (!onPress) return <View style={rowStyle}>{content}</View>;
+  return (
+    <PressableScale onPress={onPress} scaleTo={0.99} style={rowStyle}>
+      {content}
     </PressableScale>
   );
 }
@@ -78,11 +82,13 @@ export default function SettingsScreen() {
   const [busy, setBusy] = useState(false);
   const [lastBackup, setLastBackupState] = useState<number | null>(null);
   const [persisted, setPersisted] = useState<boolean | null>(null);
+  const [localAi, setLocalAiState] = useState(false);
 
   useEffect(() => {
     getApiKey().then((k) => setHasKey(!!k));
     getAutoSuggest().then(setAuto);
     getLastBackup().then(setLastBackupState);
+    getLocalAi().then(setLocalAiState);
     requestPersistentStorage().then(setPersisted);
   }, []);
 
@@ -108,7 +114,29 @@ export default function SettingsScreen() {
 
   return (
     <TabScreen title="SETTINGS">
-      <SectionHeader title="Smart suggestions" />
+      {localMlSupported ? (
+        <>
+          <SectionHeader title="On-device smart features" />
+          <Group>
+            <Row
+              icon="sparkles"
+              title="Names and cut-outs"
+              subtitle="Free. Runs in this browser and nothing is uploaded. Downloads about 16 MB the first time you use it."
+              right={
+                <Switch
+                  value={localAi}
+                  onValueChange={(v) => {
+                    setLocalAiState(v);
+                    setLocalAi(v);
+                  }}
+                />
+              }
+            />
+          </Group>
+        </>
+      ) : null}
+
+      <SectionHeader title={localMlSupported ? 'Better names (optional)' : 'Smart suggestions'} />
       <Group>
         <Row
           icon="sparkles"
@@ -162,7 +190,7 @@ export default function SettingsScreen() {
             ) : null}
           </View>
           <ThemedText themeColor="textSecondary" type="small">
-            Stored in the iOS Keychain on this device. Test builds only: a public release will use our own server instead of a key on the phone.
+            Optional. Your key stays on this device. When it is set, photos are sent to Anthropic to get a name, and your own account is billed.
           </ThemedText>
         </View>
       </Group>
