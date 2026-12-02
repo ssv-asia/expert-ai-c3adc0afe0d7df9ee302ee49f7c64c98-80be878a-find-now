@@ -25,7 +25,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { savePhoto } from '@/lib/photos';
 import { autoCutout } from '@/lib/cutout-job';
 import { localMlSupported } from '@/lib/ml';
-import { getAutoSuggest, getApiKey, getLocalAi } from '@/lib/settings';
+import { getLocalAi } from '@/lib/settings';
 import { suggestName, SuggestUnavailable } from '@/lib/suggest';
 import { dialog } from '@/lib/dialog';
 
@@ -75,10 +75,9 @@ export default function CaptureScreen() {
 
   const startSuggest = useCallback(async (uri: string) => {
     const mine = ++runId.current;
-    const [auto, key, local] = await Promise.all([getAutoSuggest(), getApiKey(), getLocalAi()]);
-    if (!auto) return;
-    if (!key && !(localMlSupported && local)) {
-      setSuggestNote(localMlSupported ? 'Turn on on-device smart features in Settings for automatic names.' : 'Add an API key in Settings for automatic names.');
+    if (!localMlSupported) return;
+    if (!(await getLocalAi())) {
+      setSuggestNote('Turn on smart names in Settings for automatic names.');
       return;
     }
     setSuggesting(true);

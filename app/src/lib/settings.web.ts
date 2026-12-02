@@ -1,5 +1,4 @@
 // Web: localStorage. Weaker than the iOS Keychain; fine for test builds, disclose before release.
-const KEY_API = 'findnow.anthropicKey';
 const KEY_AUTO = 'findnow.autoSuggest';
 
 function get(k: string): string | null {
@@ -18,12 +17,6 @@ function set(k: string, v: string | null) {
   }
 }
 
-export async function getApiKey(): Promise<string | null> {
-  return get(KEY_API);
-}
-export async function setApiKey(key: string | null) {
-  set(KEY_API, key ? key.trim() : null);
-}
 export async function getAutoSuggest(): Promise<boolean> {
   return get(KEY_AUTO) !== 'off';
 }
@@ -60,7 +53,7 @@ export async function requestPersistentStorage(): Promise<boolean | null> {
 const KEY_LOCAL_AI = 'findnow.localAi';
 /** Opt-in: on-device smart features download about 16 MB the first time they are used. Default off. */
 export async function getLocalAi(): Promise<boolean> {
-  return get(KEY_LOCAL_AI) === 'on';
+  return get(KEY_LOCAL_AI) !== 'off';
 }
 export async function setLocalAi(on: boolean) {
   set(KEY_LOCAL_AI, on ? 'on' : 'off');

@@ -1,8 +1,7 @@
-import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { SymbolView, type SFSymbol } from '@/components/icon';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Switch, Text, TextInput, View } from 'react-native';
+import { Switch, Text, View } from 'react-native';
 
 import { TabScreen } from '@/components/screen';
 import { PressableScale, SectionHeader } from '@/components/ui';
@@ -13,7 +12,7 @@ import { useQuery } from '@/db';
 import { useTheme } from '@/hooks/use-theme';
 import { exportBackupZip, importBackupFile } from '@/lib/bundle';
 import { shareInventoryCsv, shareInventoryJson } from '@/lib/exchange';
-import { getApiKey, getAutoSuggest, getLastBackup, getLocalAi, requestPersistentStorage, setApiKey, setAutoSuggest, setLocalAi } from '@/lib/settings';
+import { getLastBackup, getLocalAi, requestPersistentStorage, setLocalAi } from '@/lib/settings';
 import { dialog } from '@/lib/dialog';
 import { localMlSupported } from '@/lib/ml';
 
@@ -74,19 +73,13 @@ function Group({ children }: { children: React.ReactNode }) {
 }
 
 export default function SettingsScreen() {
-  const theme = useTheme();
   const { data: total } = useQuery(countNodes, []);
-  const [keyDraft, setKeyDraft] = useState('');
-  const [hasKey, setHasKey] = useState(false);
-  const [auto, setAuto] = useState(true);
   const [busy, setBusy] = useState(false);
   const [lastBackup, setLastBackupState] = useState<number | null>(null);
   const [persisted, setPersisted] = useState<boolean | null>(null);
-  const [localAi, setLocalAiState] = useState(false);
+  const [localAi, setLocalAiState] = useState(true);
 
   useEffect(() => {
-    getApiKey().then((k) => setHasKey(!!k));
-    getAutoSuggest().then(setAuto);
     getLastBackup().then(setLastBackupState);
     getLocalAi().then(setLocalAiState);
     requestPersistentStorage().then(setPersisted);
@@ -105,13 +98,6 @@ export default function SettingsScreen() {
     }
   }, [busy]);
 
-  const saveKey = async () => {
-    await setApiKey(keyDraft.trim() || null);
-    setHasKey(!!keyDraft.trim());
-    setKeyDraft('');
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-  };
-
   return (
     <TabScreen title="SETTINGS">
       {localMlSupported ? (
@@ -121,7 +107,7 @@ export default function SettingsScreen() {
             <Row
               icon="sparkles"
               title="Names and cut-outs"
-              subtitle="Free. Runs in this browser and nothing is uploaded. Downloads about 16 MB the first time you use it."
+              subtitle="Free, no account or key. Reads the photo and any printed text right here in your browser, and nothing is uploaded. Downloads about 25 MB the first time."
               right={
                 <Switch
                   value={localAi}
@@ -135,65 +121,6 @@ export default function SettingsScreen() {
           </Group>
         </>
       ) : null}
-
-      <SectionHeader title={localMlSupported ? 'Better names (optional)' : 'Smart suggestions'} />
-      <Group>
-        <Row
-          icon="sparkles"
-          title="Suggest names from photos"
-          subtitle={hasKey ? 'On. Photos are sent to the vision API.' : 'Needs an API key below.'}
-          right={
-            <Switch
-              value={auto && hasKey}
-              disabled={!hasKey}
-              onValueChange={(v) => {
-                setAuto(v);
-                setAutoSuggest(v);
-              }}
-            />
-          }
-        />
-        <View style={{ padding: 14, gap: 10 }}>
-          <TextInput
-            value={keyDraft}
-            onChangeText={setKeyDraft}
-            placeholder={hasKey ? 'Key saved. Paste a new one to replace' : 'Paste your Anthropic API key'}
-            placeholderTextColor={theme.textSecondary}
-            autoCapitalize="none"
-            autoCorrect={false}
-            secureTextEntry
-            style={{
-              fontSize: 16,
-              color: theme.text,
-              backgroundColor: theme.backgroundSelected,
-              borderRadius: 10,
-              paddingHorizontal: 12,
-              height: 42,
-            }}
-          />
-          <View style={{ flexDirection: 'row', gap: 10 }}>
-            <PressableScale
-              onPress={saveKey}
-              disabled={!keyDraft.trim()}
-              style={{ backgroundColor: theme.accent, paddingHorizontal: 16, paddingVertical: 9, borderRadius: 10, opacity: keyDraft.trim() ? 1 : 0.4 }}>
-              <Text style={{ color: theme.onAccent, fontWeight: '600' }}>Save Key</Text>
-            </PressableScale>
-            {hasKey ? (
-              <PressableScale
-                onPress={async () => {
-                  await setApiKey(null);
-                  setHasKey(false);
-                }}
-                style={{ backgroundColor: theme.backgroundSelected, paddingHorizontal: 16, paddingVertical: 9, borderRadius: 10 }}>
-                <Text style={{ color: theme.danger, fontWeight: '600' }}>Remove</Text>
-              </PressableScale>
-            ) : null}
-          </View>
-          <ThemedText themeColor="textSecondary" type="small">
-            Optional. Your key stays on this device. When it is set, photos are sent to Anthropic to get a name, and your own account is billed.
-          </ThemedText>
-        </View>
-      </Group>
 
       <SectionHeader title="Backup & share" />
       <Group>
