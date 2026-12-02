@@ -1,19 +1,33 @@
-# Archive workflows
+# Agent Configuration for Find Now
 
-## Before a task
+This file defines the background agents (workers) that will support the development pipeline.
 
-1. Read index.md, soul.md, and plan.md; inspect relevant existing notes before creating or changing files.
-2. Ask a focused question when a missing detail would materially change the result.
-3. Make the smallest useful set of changes and preserve unrelated content.
+## 1. Vision Agent
+- **Purpose:** Process uploaded images, run object detection, classify into hierarchical tags (Area → Storage → Item).
+- **Model:** CoreML (iOS) + TensorFlow.js (Web) using a fine‑tuned MobileNet‑V3 backbone.
+- **Output:** JSON payload `{area: string, storage: string, item: string, confidence: number}`.
+- **Actions:**
+  - Auto‑rename captured images.
+  - Remove background via segmentation mask.
+  - Store metadata in the cloud database.
 
-## Capture and organize
+## 2. Build Agent (GitHub Actions)
+- **Workflow:** `ci.yml`
+  - **Trigger:** Push to `main` or pull‑request.
+  - **Jobs:**
+    - `ios_build`: Xcode 15, fastlane, export .ipa.
+    - `web_build`: Vite + React, produce static assets.
+    - `android_build`: Gradle, generate .apk.
+  - **Artifacts:** Upload to GitHub releases and optionally to Firebase App Distribution.
 
-- Use descriptive Markdown filenames and folders organized by topic or project.
-- Keep notes focused; add links to related notes and update index.md when the structure changes.
-- Distinguish sourced facts, user-provided information, and suggestions. Never invent research or claim an unverified edit succeeded.
+## 3. Sync Agent
+- **Purpose:** Keep local dev environment and cloud DB in sync.
+- **Tools:** Supabase or Firebase Realtime DB, with serverless functions for conflict resolution.
 
-## Multi-step work
+## 4. Monetisation Agent (future)
+- **Features:** Subscription handling, in‑app purchases for premium inventory analytics.
+- **Implementation:** RevenueCat integration, Stripe backend.
 
-- Break large requests into ordered, verifiable steps. Record ongoing work in plan.md with clear status and next action.
-- After writes, read back the changed files and report the paths and outcome.
-- Ask before deleting an archive or removing substantial user content.
+---
+
+*Agents are defined in plain‑text; the `plan.md` file will reference them for execution steps.*
