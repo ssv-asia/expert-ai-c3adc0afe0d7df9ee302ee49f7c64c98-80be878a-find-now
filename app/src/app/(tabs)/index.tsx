@@ -1,6 +1,7 @@
 import React from 'react';
 import { View } from 'react-native';
 
+import { BackupReminder } from '@/components/backup-reminder';
 import { FloatingBar } from '@/components/floating-bar';
 import { NodeGrid } from '@/components/node-views';
 import { TabScreen } from '@/components/screen';
@@ -17,6 +18,7 @@ export default function PlacesScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: theme.background }}>
       <TabScreen title="PLACES">
+        <BackupReminder />
         {data === undefined ? null : data.length === 0 ? (
           <EmptyState
             symbol="house"

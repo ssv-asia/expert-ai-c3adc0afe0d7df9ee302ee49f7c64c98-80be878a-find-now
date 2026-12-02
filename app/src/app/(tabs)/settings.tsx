@@ -11,8 +11,9 @@ import { Radius } from '@/constants/theme';
 import { countNodes, wipeAll } from '@/db/nodes';
 import { useQuery } from '@/db';
 import { useTheme } from '@/hooks/use-theme';
-import { importInventoryJson, shareInventoryCsv, shareInventoryJson } from '@/lib/exchange';
-import { getApiKey, getAutoSuggest, setApiKey, setAutoSuggest } from '@/lib/settings';
+import { exportBackupZip, importBackupFile } from '@/lib/bundle';
+import { shareInventoryCsv, shareInventoryJson } from '@/lib/exchange';
+import { getApiKey, getAutoSuggest, getLastBackup, requestPersistentStorage, setApiKey, setAutoSuggest } from '@/lib/settings';
 import { dialog } from '@/lib/dialog';
 
 function Row({
@@ -48,7 +49,7 @@ function Row({
           alignItems: 'center',
           justifyContent: 'center',
         }}>
-        <SymbolView name={icon} size={17} tintColor="#fff" />
+        <SymbolView name={icon} size={17} tintColor={danger ? '#fff' : theme.onAccent} />
       </View>
       <View style={{ flex: 1 }}>
         <Text style={{ color: danger ? theme.danger : theme.text, fontSize: 17 }}>{title}</Text>
@@ -75,10 +76,14 @@ export default function SettingsScreen() {
   const [hasKey, setHasKey] = useState(false);
   const [auto, setAuto] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [lastBackup, setLastBackupState] = useState<number | null>(null);
+  const [persisted, setPersisted] = useState<boolean | null>(null);
 
   useEffect(() => {
     getApiKey().then((k) => setHasKey(!!k));
     getAutoSuggest().then(setAuto);
+    getLastBackup().then(setLastBackupState);
+    requestPersistentStorage().then(setPersisted);
   }, []);
 
   const run = useCallback(async (label: string, fn: () => Promise<string | void>) => {
@@ -162,19 +167,46 @@ export default function SettingsScreen() {
         </View>
       </Group>
 
-      <SectionHeader title="Share & backup" />
+      <SectionHeader title="Backup & share" />
       <Group>
         <Row
+          icon="square.and.arrow.down"
+          title="Back up everything"
+          subtitle={
+            lastBackup
+              ? `Zip with photos as real files. Last backup ${new Date(lastBackup).toLocaleDateString()}.`
+              : 'Zip with your photos as real files. Never backed up yet.'
+          }
+          onPress={() =>
+            run('Backup', async () => {
+              const n = await exportBackupZip(null);
+              setLastBackupState(await getLastBackup());
+              return `Backed up ${n} entries. Save the file to Files, iCloud Drive or Google Drive.`;
+            })
+          }
+        />
+        <Row
           icon="square.and.arrow.up"
-          title="Export everything (with photos)"
-          subtitle="A .findnow.json file you can AirDrop or save"
+          title="Export as text (JSON)"
+          subtitle="Readable text, photos embedded. Good for tools and diffs."
           onPress={() => run('Export', async () => `Exported ${await shareInventoryJson(null, true)} items.`)}
         />
         <Row
-          icon="photo.on.rectangle"
-          title="Export everything (no photos)"
-          subtitle="Smaller file"
-          onPress={() => run('Export', async () => `Exported ${await shareInventoryJson(null, false)} items.`)}
+          icon="tablecells"
+          title="Export as spreadsheet (CSV)"
+          subtitle="Opens in Numbers, Excel or Sheets"
+          onPress={() => run('Export', async () => `Exported ${await shareInventoryCsv(null)} rows.`)}
+        />
+        <Row
+          icon="arrow.down.to.line"
+          title="Restore or import"
+          subtitle="Pick a backup zip or a JSON file. Adds to what you have."
+          onPress={() =>
+            run('Import', async () => {
+              const n = await importBackupFile(null);
+              return n ? `Imported ${n} entries.` : undefined;
+            })
+          }
         />
         <Row
           icon="qrcode"
@@ -182,24 +214,24 @@ export default function SettingsScreen() {
           subtitle="Stickers that open the right box when scanned"
           onPress={() => router.push({ pathname: '/label', params: { id: 'all' } })}
         />
-        <Row
-          icon="tablecells"
-          title="Export as spreadsheet (CSV)"
-          subtitle="Opens in Numbers or Excel"
-          onPress={() => run('Export', async () => `Exported ${await shareInventoryCsv(null)} rows.`)}
-        />
-        <Row
-          icon="square.and.arrow.down"
-          title="Import from file"
-          subtitle="Adds to what you already have"
-          onPress={() =>
-            run('Import', async () => {
-              const n = await importInventoryJson(null);
-              return n ? `Imported ${n} items.` : undefined;
-            })
-          }
-        />
       </Group>
+
+      {persisted !== null ? (
+        <>
+          <SectionHeader title="Storage" />
+          <Group>
+            <Row
+              icon="shippingbox"
+              title={persisted ? 'Browser storage is protected' : 'Browser storage may be cleared'}
+              subtitle={
+                persisted
+                  ? 'Your data lives on this device only.'
+                  : 'Safari can clear unused sites after about a week. Add Find Now to your Home Screen and back up regularly.'
+              }
+            />
+          </Group>
+        </>
+      ) : null}
 
       <SectionHeader title="Library" />
       <Group>

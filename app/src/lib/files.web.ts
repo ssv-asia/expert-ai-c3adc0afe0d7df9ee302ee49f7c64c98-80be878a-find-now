@@ -63,3 +63,36 @@ export async function printHtml(html: string) {
 export async function sharePdfFromHtml(html: string) {
   await printHtml(html);
 }
+
+export async function shareBinaryFile(name: string, bytes: Uint8Array, mimeType: string, _uti: string) {
+  const blob = new Blob([bytes as BlobPart], { type: mimeType });
+  const file = new File([blob], name, { type: mimeType });
+  const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
+  if (nav.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: name });
+      return;
+    } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') return;
+    }
+  }
+  download(name, blob);
+}
+
+export function pickFileBytes(): Promise<{ name: string; bytes: Uint8Array } | null> {
+  return new Promise((resolve, reject) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.onchange = async () => {
+      const f = input.files?.[0];
+      if (!f) return resolve(null);
+      try {
+        resolve({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) });
+      } catch (e) {
+        reject(e);
+      }
+    };
+    input.oncancel = () => resolve(null);
+    input.click();
+  });
+}

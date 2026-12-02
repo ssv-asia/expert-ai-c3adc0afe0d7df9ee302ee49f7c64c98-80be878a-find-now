@@ -7,6 +7,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Colors } from '@/constants/theme';
 import { getDb } from '@/db';
 import { DialogHost } from '@/lib/dialog';
+import { requestPersistentStorage } from '@/lib/settings';
 
 export default function RootLayout() {
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
@@ -15,7 +16,10 @@ export default function RootLayout() {
 
   useEffect(() => {
     getDb()
-      .then(() => setReady(true))
+      .then(() => {
+        setReady(true);
+        requestPersistentStorage();
+      })
       .catch((e) => {
         console.error('DB init failed', e);
         setReady(true);

@@ -4,12 +4,13 @@ import { getAllNodes, getDescendants, getNode, getPath, createNode, pathLabel } 
 import { getDb, notifyDataChanged } from '@/db';
 import { NODE_KINDS, type NodeKind, type NodeRow } from '@/db/types';
 
-import { pickTextFile, printHtml, shareTextFile, sharePdfFromHtml } from './files';
+import { printHtml, shareTextFile, sharePdfFromHtml } from './files';
 import { readPhotoBase64, writePhotoFromBase64 } from './photos';
+import { setLastBackup } from './settings';
 import { nodeQrPayload, qrSvg } from './qr';
 
-const FORMAT = 'findnow-inventory';
-const VERSION = 1;
+export const FORMAT = 'findnow-inventory';
+export const VERSION = 2;
 
 type ExportNode = {
   id: string;
@@ -21,10 +22,15 @@ type ExportNode = {
   sort: number;
   created_at: number;
   tags: string[];
+  updated_at?: number;
+  /** Inline base64 photo (v1 files and the lightweight JSON export). */
   photo_b64?: string;
+  /** Path of the photo file inside a backup zip (v2 bundle). */
+  photo?: string;
 };
 
-type ExportFile = { format: typeof FORMAT; version: number; exported_at: number; nodes: ExportNode[] };
+export type ExportNode_ = ExportNode;
+export type ExportFile = { format: typeof FORMAT; version: number; exported_at: number; nodes: ExportNode[] };
 
 async function tagsByNode(): Promise<Map<string, string[]>> {
   const db = await getDb();
@@ -44,46 +50,53 @@ function safeName(s: string) {
 
 const writeAndShare = shareTextFile;
 
-/** Share a whole inventory (rootId null) or one box/room with everything inside it. */
-export async function shareInventoryJson(rootId: string | null, includePhotos: boolean) {
+/** Everything needed to write an export: the nodes (as plain text fields) and their rows. */
+export async function collectExport(rootId: string | null): Promise<{ title: string; rows: NodeRow[]; nodes: ExportNode[] }> {
   const tags = await tagsByNode();
-  let nodes: NodeRow[];
+  let rows: NodeRow[];
   let title = 'Inventory';
   if (rootId === null) {
-    nodes = await getAllNodes();
+    rows = await getAllNodes();
   } else {
     const root = await getNode(rootId);
     if (!root) throw new Error('Not found');
     title = root.name;
-    nodes = [root, ...(await getDescendants(rootId))];
+    rows = [root, ...(await getDescendants(rootId))];
   }
-  const out: ExportNode[] = [];
-  for (const n of nodes) {
-    const item: ExportNode = {
-      id: n.id,
-      parent_id: rootId !== null && n.id === rootId ? null : n.parent_id,
-      kind: n.kind,
-      name: n.name,
-      notes: n.notes,
-      qty: n.qty,
-      sort: n.sort,
-      created_at: n.created_at,
-      tags: tags.get(n.id) ?? [],
-    };
-    if (includePhotos && n.photo_uri) {
-      const b64 = await readPhotoBase64(n.photo_uri);
-      if (b64) item.photo_b64 = b64;
+  const nodes: ExportNode[] = rows.map((n) => ({
+    id: n.id,
+    parent_id: rootId !== null && n.id === rootId ? null : n.parent_id,
+    kind: n.kind,
+    name: n.name,
+    notes: n.notes,
+    qty: n.qty,
+    sort: n.sort,
+    created_at: n.created_at,
+    updated_at: n.updated_at,
+    tags: tags.get(n.id) ?? [],
+  }));
+  return { title, rows, nodes };
+}
+
+export function exportFileName(title: string, ext: string) {
+  return `${safeName(title)}.${ext}`;
+}
+
+/** Share a whole inventory (rootId null) or one box/room with everything inside it, as one JSON file. */
+export async function shareInventoryJson(rootId: string | null, includePhotos: boolean) {
+  const { title, rows, nodes } = await collectExport(rootId);
+  if (includePhotos) {
+    for (let i = 0; i < rows.length; i++) {
+      const uri = rows[i].photo_uri;
+      if (!uri) continue;
+      const b64 = await readPhotoBase64(uri);
+      if (b64) nodes[i].photo_b64 = b64;
     }
-    out.push(item);
   }
-  const payload: ExportFile = { format: FORMAT, version: VERSION, exported_at: Date.now(), nodes: out };
-  await writeAndShare(
-    `${safeName(title)}.findnow.json`,
-    JSON.stringify(payload),
-    'application/json',
-    'public.json',
-  );
-  return out.length;
+  const payload: ExportFile = { format: FORMAT, version: VERSION, exported_at: Date.now(), nodes };
+  await writeAndShare(`${safeName(title)}.findnow.json`, JSON.stringify(payload), 'application/json', 'public.json');
+  if (rootId === null && includePhotos) await setLastBackup(Date.now());
+  return nodes.length;
 }
 
 function csvCell(v: string | number | null | undefined): string {
@@ -124,16 +137,15 @@ export async function shareInventoryCsv(rootId: string | null) {
   return nodes.length;
 }
 
-/** Pick a .findnow.json file and import it under `parentId` (null = top level). Returns how many nodes were added. */
-export async function importInventoryJson(parentId: string | null): Promise<number> {
-  const text = await pickTextFile();
-  if (text === null) return 0;
-  let data: ExportFile;
-  try {
-    data = JSON.parse(text) as ExportFile;
-  } catch {
-    throw new Error('That file is not valid JSON.');
-  }
+/**
+ * Add the nodes of an export under `parentId`. `photoFor` turns an export node's photo into a stored
+ * photo path (inline base64 for v1 / lightweight JSON, a file inside the zip for bundles).
+ */
+export async function applyImport(
+  data: ExportFile,
+  parentId: string | null,
+  photoFor: (n: ExportNode) => Promise<string | null>,
+): Promise<number> {
   if (data.format !== FORMAT || !Array.isArray(data.nodes)) throw new Error('That is not a Find Now inventory file.');
 
   const idMap = new Map<string, string>();
@@ -153,7 +165,7 @@ export async function importInventoryJson(parentId: string | null): Promise<numb
   let added = 0;
   for (const n of ordered) {
     const kind = (NODE_KINDS as readonly string[]).includes(n.kind) ? n.kind : 'item';
-    const photo = n.photo_b64 ? await writePhotoFromBase64(n.photo_b64) : null;
+    const photo = await photoFor(n);
     await createNode(
       {
         parent_id: n.parent_id && idMap.has(n.parent_id) ? idMap.get(n.parent_id)! : parentId,
@@ -170,6 +182,17 @@ export async function importInventoryJson(parentId: string | null): Promise<numb
   }
   notifyDataChanged();
   return added;
+}
+
+/** Import a text file (.findnow.json). Zip backups are handled in bundle.ts, which falls back to this. */
+export async function importJsonText(text: string, parentId: string | null): Promise<number> {
+  let data: ExportFile;
+  try {
+    data = JSON.parse(text) as ExportFile;
+  } catch {
+    throw new Error('That file is not valid JSON.');
+  }
+  return applyImport(data, parentId, async (n) => (n.photo_b64 ? writePhotoFromBase64(n.photo_b64) : null));
 }
 
 // ---------- QR labels ----------

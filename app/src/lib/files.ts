@@ -33,3 +33,21 @@ export async function sharePdfFromHtml(html: string) {
     await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf' });
   }
 }
+
+/** Write a binary file (for example a zip backup) and open the share sheet for it. */
+export async function shareBinaryFile(name: string, bytes: Uint8Array, mimeType: string, uti: string) {
+  const file = new File(Paths.cache, name);
+  if (file.exists) file.delete();
+  file.create();
+  file.write(bytes);
+  if (!(await Sharing.isAvailableAsync())) throw new Error('Sharing is not available on this device.');
+  await Sharing.shareAsync(file.uri, { mimeType, UTI: uti, dialogTitle: name });
+}
+
+/** Let the user pick any file; returns its name and bytes, or null if cancelled. */
+export async function pickFileBytes(): Promise<{ name: string; bytes: Uint8Array } | null> {
+  const res = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true });
+  if (res.canceled || !res.assets?.[0]) return null;
+  const f = new File(res.assets[0].uri);
+  return { name: res.assets[0].name ?? f.name, bytes: await f.bytes() };
+}
