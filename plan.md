@@ -1,46 +1,45 @@
-# Development Plan for Find Now
+# Development Plan (Find Now)
 
-## Phase 1 – Foundations (4 weeks)
-1. **Project scaffolding**
-   - Initialise Repo (React Native + Expo for cross‑platform, plus a web‑only Vite build).
-   - Add CI/CD GitHub Actions (`ci.yml`).
-2. **Vision Model**
-   - Collect a small dataset of rooms, storage units, and items.
-   - Fine‑tune MobileNet‑V3 (or use Google Cloud Vision API for MVP).
-   - Implement a wrapper library (`vision.ts`) exposing `detect(image): DetectionResult`.
-3. **Basic UI**
-   - Camera capture screen with live preview.
-   - Show auto‑generated tags and allow quick edit.
-4. **Backend**
-   - Set up Supabase project (auth + Postgres).
-   - Define tables: `areas`, `storages`, `items`, `images`.
-5. **Testing**
-   - Unit tests for vision wrapper, integration tests for capture flow.
+## Phase 0 – Setup (Week 1)
+- Create repository (already done) and initialise CI with GitHub Actions for Flutter builds.
+- Add basic project structure (folders: `lib/`, `assets/`, `test/`).
+- Commit a placeholder `README.md` describing the project.
 
-## Phase 2 – Polish & Features (6 weeks)
-- Background removal & visual preview (using segmentation model).
-- Cloud sync, sharing links, export CSV/JSON.
-- Multi‑room navigation, hierarchical view.
-- Accessibility improvements.
+## Phase 1 – Vision MVP (Weeks 2‑4)
+1. **Select & fine‑tune a model**
+   - Start with TensorFlow Lite **EfficientDet‑Lite0** for object detection.
+   - Fine‑tune on a small custom dataset of rooms, boxes, and common items (≈ 500 images).
+2. **Integrate inference**
+   - Use the `tflite_flutter` plugin for Android/iOS.
+   - Provide a fallback CoreML model for iOS devices.
+3. **Implement capture UI**
+   - Single button that launches the camera, captures an image, and immediately runs inference.
+4. **Auto‑tag generation**
+   - Convert model outputs into a hierarchical label, e.g. `LivingRoom_Shelf_Box_01`.
+5. **Local inventory store**
+   - Simple SQLite (via `sqflite`) to persist detected items.
+6. **Export feature**
+   - Generate JSON/CSV for the current inventory.
 
-## Phase 3 – Release & Monetisation (2 weeks)
-- Prepare App Store / Play Store listings.
-- Implement free‑tier limits and premium subscription.
-- Analytics integration (Firebase Analytics).
+## Phase 2 – UI Polish & Extras (Weeks 5‑7)
+- Add thumbnail preview and swipe‑to‑accept/reject UI.
+- Implement background‑removal using OpenCV (optional, for visual appeal).
+- Provide a settings screen to toggle cloud sync.
 
-## Ongoing
-- Continuous integration via GitHub Actions.
-- Weekly retrospectives logged in `docs/retrospective.md`.
-- Community feedback loop via a public Google Form.
+## Phase 3 – Cloud Sync & Sharing (Weeks 8‑10)
+- Hook up Firebase Auth (email + Apple/Google sign‑in).
+- Sync inventory to Firestore; store photos in Firebase Storage.
+- Implement shareable link generation (dynamic link → JSON view).
+
+## Phase 4 – Release & Monetisation (Weeks 11‑12)
+- Prepare App Store / Play Store releases (free version).
+- Design in‑app purchase for premium features (advanced analytics, multi‑device sync, AI‑enhanced tagging).
+- Publish documentation & marketing assets.
+
+## Ongoing – Maintenance & Iteration
+- Collect user feedback via in‑app surveys.
+- Continuously improve the detection model with crowdsourced images.
+- Add support for additional categories (e.g., documents, tools, electronics).
 
 ---
-
-**Milestones**
-- M1 (Week 2): MVP camera + auto‑tag on iOS simulator.
-- M2 (Week 5): Web demo with image upload.
-- M3 (Week 8): Full sync + sharing.
-- M4 (Week 10): Public beta release.
-
----
-
-*All tasks are tracked in GitHub Issues under the `find-now` repo.*
+*All phases are flexible; the MVP should be ship‑ready by the end of Phase 1 to validate the core concept.*

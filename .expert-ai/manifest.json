@@ -1,7 +1,7 @@
 {
   "format": 1,
-  "version": 2,
-  "updatedAt": "2026-12-02T19:05:29.754Z",
+  "version": 3,
+  "updatedAt": "2026-12-02T19:07:01.224Z",
   "files": {
     "index.md": {
       "size": 1007,
@@ -12,8 +12,8 @@
       "updatedAt": "2026-12-02T19:05:29.754Z"
     },
     "plan.md": {
-      "size": 1685,
-      "updatedAt": "2026-12-02T19:05:29.754Z"
+      "size": 2192,
+      "updatedAt": "2026-12-02T19:07:01.224Z"
     },
     "soul.md": {
       "size": 1992,
