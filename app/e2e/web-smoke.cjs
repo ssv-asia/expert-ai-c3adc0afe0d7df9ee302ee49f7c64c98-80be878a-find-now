@@ -8,8 +8,7 @@ const { chromium } = require('playwright');
 const OUT = require('os').tmpdir() + '/findnow-e2e-shots';
 require('fs').mkdirSync(OUT, { recursive: true });
 const url = 'http://localhost:4173/';
-const log = [], errors = [];
-const step = (m) => { console.log('•', m); log.push(m); };
+const errors = [];
 const ok = (c, m) => { console.log(c ? 'PASS' : 'FAIL', m); if (!c) process.exitCode = 1; };
 
 (async () => {
@@ -25,7 +24,7 @@ const ok = (c, m) => { console.log(c ? 'PASS' : 'FAIL', m); if (!c) process.exit
   ok(true, 'app boots, DB opens, empty state shows');
 
   // add a room without photo
-  await page.getByLabel('Add a place').last().click();
+  await page.getByLabel('Add', { exact: true }).last().click();
   await page.getByText('Add Without Photo').last().click();
   await page.getByPlaceholder('Name').fill('Bedroom');
   await page.getByText('Save', { exact: true }).last().click();
@@ -35,7 +34,9 @@ const ok = (c, m) => { console.log(c ? 'PASS' : 'FAIL', m); if (!c) process.exit
 
   // open room, add furniture
   await page.getByText('Bedroom').first().click();
-  await page.getByLabel('Add inside').last().click();
+  await page.waitForTimeout(900);
+  await page.screenshot({ path: OUT + '/02b-room-detail.png' });
+  await page.getByLabel('Add', { exact: true }).last().click();
   await page.getByText('Add Without Photo').last().click();
   await page.getByPlaceholder('Name').fill('Wardrobe');
   await page.getByText('Save', { exact: true }).last().click();
@@ -47,7 +48,7 @@ const ok = (c, m) => { console.log(c ? 'PASS' : 'FAIL', m); if (!c) process.exit
   await page.getByText('Wardrobe').first().click();
   await page.waitForTimeout(700);
   await page.screenshot({ path: OUT + '/03b-wardrobe-detail.png' });
-  await page.getByLabel('Add inside').last().click();
+  await page.getByLabel('Add', { exact: true }).last().click();
   await page.getByText('Take Photo').last().click();
   await page.getByLabel('Take photo').waitFor({ timeout: 15000 });
   await page.waitForTimeout(800);
@@ -64,20 +65,34 @@ const ok = (c, m) => { console.log(c ? 'PASS' : 'FAIL', m); if (!c) process.exit
 
   // go to Find tab and search
   await page.goto(url);
-  await page.getByText('Places').first().waitFor();
-  const persisted = await page.getByText('Bedroom').first().isVisible();
+  await page.getByText('PLACES').first().waitFor();
+  const persisted = await page.getByText('Bedroom').first().waitFor({ timeout: 10000 }).then(() => true, () => false);
   ok(persisted, 'data persisted across reload (IndexedDB)');
 
-  await page.getByText('Find', { exact: true }).first().click();
-  await page.getByPlaceholder('Where is my…').fill('blue');
-  await page.getByText('Blue box').first().waitFor({ timeout: 10000 });
-  const pathShown = await page.getByText('Bedroom › Wardrobe').first().isVisible();
+  // box code is auto-assigned (A01) and search finds by name, path and code
+  await page.getByText('Bedroom').first().click();
+  await page.getByText('Wardrobe').first().click();
+  await page.getByText('A01').first().waitFor({ timeout: 10000 });
+  ok(true, 'container got an auto code (A01)');
+  await page.getByLabel('Search', { exact: true }).last().click();
+  await page.getByPlaceholder(/Search in/).fill('blue');
+  await page.getByText('Blue box').last().waitFor({ timeout: 10000 });
+  ok(await page.getByText('Bedroom › Wardrobe').last().isVisible(), 'scoped search shows full path "Bedroom › Wardrobe"');
   await page.screenshot({ path: OUT + '/07-search.png' });
-  ok(pathShown, 'search shows full path "Bedroom › Wardrobe"');
+  await page.getByPlaceholder(/Search in/).fill('a01');
+  await page.getByText('Blue box').last().waitFor({ timeout: 10000 });
+  ok(true, 'search by box code works');
+  await page.getByText('Whole inventory').click();
+  await page.getByPlaceholder('Search everything').fill('wardrobe');
+  await page.getByText('Boxes & places').waitFor({ timeout: 10000 });
+  ok(true, 'whole-inventory search groups results');
+  await page.getByPlaceholder('Search everything').fill('blue');
+  await page.getByText('Blue box').last().click();
+  await page.getByText('Blue box').last().waitFor();
 
-  // open item, label screen
-  await page.getByText('Blue box').first().click();
-  await page.getByText('Label', { exact: true }).first().click();
+  // label screen
+  await page.waitForTimeout(700);
+  await page.getByText('Label', { exact: true }).last().click();
   await page.waitForTimeout(600);
   await page.screenshot({ path: OUT + '/08-label.png' });
   const svgCount = await page.locator('svg').count();

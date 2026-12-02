@@ -16,6 +16,7 @@ const MAP: Partial<Record<string, IonName>> = {
   camera: 'camera-outline',
   plus: 'add',
   'plus.circle.fill': 'add-circle',
+  'xmark.circle.fill': 'close-circle',
   xmark: 'close',
   minus: 'remove',
   checkmark: 'checkmark',

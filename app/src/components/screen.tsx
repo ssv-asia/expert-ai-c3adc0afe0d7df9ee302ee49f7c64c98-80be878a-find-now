@@ -41,5 +41,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingBottom: 12,
   },
-  title: { fontSize: 34, lineHeight: 41, fontWeight: '800', letterSpacing: 0.3 },
+  title: { fontSize: 32, lineHeight: 38, fontWeight: '800', letterSpacing: 1.2 },
 });

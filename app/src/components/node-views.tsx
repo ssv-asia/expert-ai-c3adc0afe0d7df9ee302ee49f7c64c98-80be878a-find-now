@@ -5,8 +5,7 @@ import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { KindIcon, PressableScale } from '@/components/ui';
 import { ThemedText } from '@/components/themed-text';
-import { Radius, Spacing } from '@/constants/theme';
-import { pathLabel } from '@/db/nodes';
+import { Radius } from '@/constants/theme';
 import type { NodeRow, NodeWithCount } from '@/db/types';
 import { useTheme } from '@/hooks/use-theme';
 import { usePhotoUri } from '@/lib/photos';
@@ -19,45 +18,53 @@ export function openNode(id: string) {
 }
 
 /**
- * Visual tile. If a background-removed cut-out exists it floats on a soft tinted
- * backdrop (the BoxRay-style look); otherwise the photo fills the tile.
+ * Visual tile, BoxRay style: no card chrome. The picture (or a background-removed
+ * cut-out) sits directly on the page with rounded corners, the name underneath.
  */
-export function NodeTile({ node, width }: { node: NodeWithCount; width: number }) {
+export function NodeTile({ node, width, aspect = 1 }: { node: NodeWithCount; width: number; aspect?: number }) {
   const theme = useTheme();
   const cut = usePhotoUri(node.cutout_uri);
   const photo = usePhotoUri(node.photo_uri);
-  const hasChildren = node.child_count > 0;
+  const [ratio, setRatio] = React.useState(aspect);
+  const height = width * ratio;
   return (
-    <PressableScale
-      onPress={() => openNode(node.id)}
-      style={[
-        styles.tile,
-        { width, height: width * 1.08, backgroundColor: theme.backgroundElement, shadowColor: theme.shadow },
-      ]}>
-      <View style={styles.tileMedia}>
+    <PressableScale onPress={() => openNode(node.id)} style={{ width, marginBottom: 18 }} accessibilityLabel={node.name || 'Untitled'}>
+      <View style={[styles.media, { height, backgroundColor: cut ? 'transparent' : theme.backgroundElement }]}>
         {cut ? (
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.accentSoft, padding: 12 }]}>
-            <Image source={{ uri: cut }} style={StyleSheet.absoluteFill} contentFit="contain" transition={120} />
-          </View>
+          <Image source={{ uri: cut }} style={StyleSheet.absoluteFill} contentFit="contain" transition={120} />
         ) : photo ? (
-          <Image source={{ uri: photo }} style={StyleSheet.absoluteFill} contentFit="cover" transition={120} />
+          <Image
+            source={{ uri: photo }}
+            style={StyleSheet.absoluteFill}
+            contentFit="cover"
+            transition={120}
+            onLoad={(e) => {
+              const { width: w, height: h } = e.source;
+              if (w && h) setRatio(Math.min(1.35, Math.max(0.8, h / w)));
+            }}
+          />
         ) : (
-          <View style={[StyleSheet.absoluteFill, styles.center, { backgroundColor: theme.accentSoft }]}>
-            <KindIcon kind={node.kind} size={44} color={theme.accent} />
+          <View style={[StyleSheet.absoluteFill, styles.center]}>
+            <KindIcon kind={node.kind} size={44} color={theme.textSecondary} />
           </View>
         )}
-        {hasChildren ? (
-          <View style={[styles.badge, { backgroundColor: theme.backgroundElement }]}>
-            <Text style={{ color: theme.text, fontSize: 12, fontWeight: '700' }}>{node.child_count}</Text>
+        {node.child_count > 0 ? (
+          <View style={[styles.badge, { backgroundColor: theme.accent }]}>
+            <Text style={{ color: theme.onAccent, fontSize: 12, fontWeight: '700' }}>{node.child_count}</Text>
           </View>
         ) : null}
         {node.kind === 'item' && node.qty > 1 ? (
           <View style={[styles.badge, { backgroundColor: theme.accent, left: 8, right: undefined }]}>
-            <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>×{node.qty}</Text>
+            <Text style={{ color: theme.onAccent, fontSize: 12, fontWeight: '700' }}>×{node.qty}</Text>
           </View>
         ) : null}
       </View>
       <View style={styles.tileText}>
+        {node.code ? (
+          <ThemedText themeColor="textSecondary" type="smallBold" style={{ fontSize: 12, letterSpacing: 0.6 }}>
+            {node.code}
+          </ThemedText>
+        ) : null}
         <ThemedText type="smallBold" numberOfLines={2} style={{ fontSize: 15, lineHeight: 19 }}>
           {node.name || 'Untitled'}
         </ThemedText>
@@ -66,14 +73,22 @@ export function NodeTile({ node, width }: { node: NodeWithCount; width: number }
   );
 }
 
+/** Two- or three-column masonry: tiles keep their own picture's proportions. */
 export function NodeGrid({ nodes }: { nodes: NodeWithCount[] }) {
   const { width: screen } = useWindowDimensions();
   const columns = screen >= 700 ? 3 : 2;
-  const tileW = (screen - GRID_PADDING * 2 - GRID_GAP * (columns - 1)) / columns;
+  const avail = Math.min(screen, 640);
+  const tileW = (avail - GRID_PADDING * 2 - GRID_GAP * (columns - 1)) / columns;
+  const cols: NodeWithCount[][] = Array.from({ length: columns }, () => []);
+  nodes.forEach((n, i) => cols[i % columns].push(n));
   return (
     <View style={styles.grid}>
-      {nodes.map((n) => (
-        <NodeTile key={n.id} node={n} width={tileW} />
+      {cols.map((col, ci) => (
+        <View key={ci} style={{ width: tileW }}>
+          {col.map((n) => (
+            <NodeTile key={n.id} node={n} width={tileW} />
+          ))}
+        </View>
       ))}
     </View>
   );
@@ -104,38 +119,10 @@ export function Thumb({ node, size = 52 }: { node: NodeRow; size?: number }) {
   );
 }
 
-export function NodeRowItem({ node, path }: { node: NodeRow; path: NodeRow[] }) {
-  const theme = useTheme();
-  return (
-    <PressableScale
-      onPress={() => openNode(node.id)}
-      scaleTo={0.985}
-      style={[styles.row, { backgroundColor: theme.backgroundElement }]}>
-      <Thumb node={node} />
-      <View style={{ flex: 1, gap: 2 }}>
-        <ThemedText type="smallBold" style={{ fontSize: 16 }} numberOfLines={1}>
-          {node.name || 'Untitled'}
-        </ThemedText>
-        <ThemedText themeColor="textSecondary" type="small" numberOfLines={2}>
-          {path.length > 1 ? pathLabel(path, false) : 'Top level'}
-        </ThemedText>
-      </View>
-    </PressableScale>
-  );
-}
-
 const styles = StyleSheet.create({
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: GRID_GAP, paddingHorizontal: GRID_PADDING },
-  tile: {
-    borderRadius: Radius.lg,
-    overflow: 'hidden',
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 5 },
-    elevation: 3,
-  },
-  tileMedia: { flex: 1 },
-  tileText: { paddingHorizontal: 12, paddingVertical: 10, minHeight: 52, justifyContent: 'center' },
+  grid: { flexDirection: 'row', gap: GRID_GAP, paddingHorizontal: GRID_PADDING, alignItems: 'flex-start' },
+  media: { borderRadius: Radius.md, overflow: 'hidden' },
+  tileText: { paddingTop: 8, paddingHorizontal: 2, gap: 1 },
   center: { alignItems: 'center', justifyContent: 'center' },
   badge: {
     position: 'absolute',
@@ -147,14 +134,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 7,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.three,
-    padding: 12,
-    marginHorizontal: GRID_PADDING,
-    marginBottom: 10,
-    borderRadius: Radius.md,
   },
 });

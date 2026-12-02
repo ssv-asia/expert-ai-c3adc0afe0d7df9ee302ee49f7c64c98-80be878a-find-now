@@ -78,3 +78,11 @@ Photos of homes are sensitive. Local-first by default; any upload (recognition, 
 - **Verified in a real browser** (Chromium with a fake camera): app boots, create place, nest, camera capture and save, reload persistence, search with path, QR label renders. Run `app/e2e/web-smoke.cjs`.
 - **Not verified:** real Safari on an iPhone, installing to the Home Screen, camera permission flow on iOS Safari, QR scanning on web (Safari has no `BarcodeDetector`), printing from a phone browser, deployment to GitHub Pages itself (needs a public repo and Pages enabled).
 - Web limitations: no haptics, no background removal yet (see the in-browser model plan), the API key is kept in `localStorage` (test builds only).
+
+## BoxRay-style restyle (added)
+- Monochrome theme (near-black accent, `onAccent` token), no card chrome: pictures sit directly on the page in a two/three-column masonry with the name and box code underneath.
+- Floating blurred search pill (`expo-blur`) with a round "+" button on Places and on every place's page.
+- Search is a full-screen route (`/search`), not a tab. From inside a place it defaults to "In <place>" with a "Whole inventory" switch. Results are grouped (Boxes & places, Items), show the matched text highlighted, the full path, and the box code on the right. Dashed tag chips filter.
+- Box codes: migration v2 adds `nodes.code`. Containers get `A01`, `A02` ... where the letter is the position of their top-level place and the number is the next free one. Existing boxes are back-filled at start-up. Codes are searchable and shown on tiles and detail pages. Codes do not change when a box is moved.
+- Tabs reduced to Places / Scan / Settings.
+- Verified in Chromium (`app/e2e/web-smoke.cjs`, 10 checks, 0 console errors) and an iOS bundle export. Not verified on a real device: how the floating bar sits above the iOS 26 glass tab bar.

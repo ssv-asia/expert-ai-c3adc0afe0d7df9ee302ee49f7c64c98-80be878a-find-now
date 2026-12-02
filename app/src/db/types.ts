@@ -32,6 +32,8 @@ export type NodeRow = {
   photo_uri: string | null;
   cutout_uri: string | null;
   qty: number;
+  /** Short label like A05, auto-assigned to boxes. */
+  code: string | null;
   sort: number;
   created_at: number;
   updated_at: number;

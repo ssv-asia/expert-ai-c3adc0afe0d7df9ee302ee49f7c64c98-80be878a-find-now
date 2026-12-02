@@ -101,7 +101,7 @@ export default function SettingsScreen() {
   };
 
   return (
-    <TabScreen title="Settings">
+    <TabScreen title="SETTINGS">
       <SectionHeader title="Smart suggestions" />
       <Group>
         <Row
@@ -142,7 +142,7 @@ export default function SettingsScreen() {
               onPress={saveKey}
               disabled={!keyDraft.trim()}
               style={{ backgroundColor: theme.accent, paddingHorizontal: 16, paddingVertical: 9, borderRadius: 10, opacity: keyDraft.trim() ? 1 : 0.4 }}>
-              <Text style={{ color: '#fff', fontWeight: '600' }}>Save Key</Text>
+              <Text style={{ color: theme.onAccent, fontWeight: '600' }}>Save Key</Text>
             </PressableScale>
             {hasKey ? (
               <PressableScale

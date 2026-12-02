@@ -2,18 +2,45 @@ import * as Crypto from 'expo-crypto';
 
 import { deletePhotoFile } from '@/lib/photos';
 
+import { assignCodeWith } from './codes';
 import { getDb, notifyDataChanged } from './index';
 import type { NodeInput, NodeRow, NodeWithCount } from './types';
 
 const LIVE = 'deleted_at IS NULL';
 
-export async function listChildren(parentId: string | null): Promise<NodeWithCount[]> {
+export type ChildSort = 'manual' | 'name' | 'recent';
+
+export async function listChildren(
+  parentId: string | null,
+  opts: { tag?: string | null; sort?: ChildSort } = {},
+): Promise<NodeWithCount[]> {
   const db = await getDb();
-  const where = parentId === null ? 'n.parent_id IS NULL' : 'n.parent_id = ?';
+  const conds = [parentId === null ? 'n.parent_id IS NULL' : 'n.parent_id = ?', 'n.deleted_at IS NULL'];
+  const args: string[] = parentId === null ? [] : [parentId];
+  if (opts.tag) {
+    conds.push('EXISTS (SELECT 1 FROM tags t WHERE t.node_id = n.id AND t.tag = ?)');
+    args.push(opts.tag);
+  }
+  const order =
+    opts.sort === 'name'
+      ? 'LOWER(n.name) ASC'
+      : opts.sort === 'recent'
+        ? 'n.updated_at DESC'
+        : 'n.sort ASC, n.created_at ASC';
   return db.getAllAsync<NodeWithCount>(
     `SELECT n.*, (SELECT COUNT(*) FROM nodes c WHERE c.parent_id = n.id AND c.deleted_at IS NULL) AS child_count
-     FROM nodes n WHERE ${where} AND n.deleted_at IS NULL
-     ORDER BY n.sort ASC, n.created_at ASC`,
+     FROM nodes n WHERE ${conds.join(' AND ')} ORDER BY ${order}`,
+    args,
+  );
+}
+
+/** Tags used by the direct children of a node (for the dashed filter chips). */
+export async function getChildTagCounts(parentId: string | null): Promise<{ tag: string; count: number }[]> {
+  const db = await getDb();
+  return db.getAllAsync(
+    `SELECT t.tag AS tag, COUNT(*) AS count FROM tags t JOIN nodes n ON n.id = t.node_id
+     WHERE ${parentId === null ? 'n.parent_id IS NULL' : 'n.parent_id = ?'} AND n.deleted_at IS NULL
+     GROUP BY t.tag ORDER BY count DESC, t.tag ASC`,
     parentId === null ? [] : [parentId],
   );
 }
@@ -132,6 +159,7 @@ export async function createNode(input: NodeInput, opts: { id?: string; silent?:
       await db.runAsync('INSERT OR IGNORE INTO tags(node_id, tag) VALUES (?, ?)', [id, tag]);
     }
   }
+  if (input.kind === 'container') await assignCodeWith(db, id);
   if (!opts.silent) notifyDataChanged();
   return (await getNode(id))!;
 }
@@ -152,6 +180,10 @@ export async function updateNode(id: string, patch: NodePatch) {
   vals.push(Date.now());
   vals.push(id);
   await db.runAsync(`UPDATE nodes SET ${sets.join(', ')} WHERE id = ?`, vals);
+  if (patch.kind === 'container') {
+    const cur = await db.getFirstAsync<{ code: string | null }>('SELECT code FROM nodes WHERE id = ?', [id]);
+    if (!cur?.code) await assignCodeWith(db, id);
+  }
   notifyDataChanged();
 }
 
@@ -220,7 +252,12 @@ export async function wipeAll() {
 
 export type SearchHit = { node: NodeRow; path: NodeRow[]; matchedTag?: string };
 
-export async function search(query: string, tag: string | null, limit = 60): Promise<SearchHit[]> {
+export async function search(
+  query: string,
+  tag: string | null,
+  scopeId: string | null = null,
+  limit = 60,
+): Promise<SearchHit[]> {
   const db = await getDb();
   const q = query.trim().toLowerCase();
   if (!q && !tag) return [];
@@ -230,13 +267,24 @@ export async function search(query: string, tag: string | null, limit = 60): Pro
     const like = `%${q.replace(/[%_]/g, (m) => '\\' + m)}%`;
     conds.push(
       `(LOWER(n.name) LIKE ? ESCAPE '\\' OR LOWER(IFNULL(n.notes,'')) LIKE ? ESCAPE '\\'
+        OR LOWER(IFNULL(n.code,'')) LIKE ? ESCAPE '\\'
         OR EXISTS (SELECT 1 FROM tags t WHERE t.node_id = n.id AND t.tag LIKE ? ESCAPE '\\'))`,
     );
-    args.push(like, like, like);
+    args.push(like, like, like, like);
   }
   if (tag) {
     conds.push('EXISTS (SELECT 1 FROM tags t WHERE t.node_id = n.id AND t.tag = ?)');
     args.push(tag);
+  }
+  if (scopeId) {
+    conds.push(
+      `n.id IN (WITH RECURSIVE down(id, depth) AS (
+         SELECT id, 0 FROM nodes WHERE parent_id = ?
+         UNION ALL
+         SELECT c.id, down.depth + 1 FROM nodes c JOIN down ON c.parent_id = down.id WHERE down.depth < 64
+       ) SELECT id FROM down)`,
+    );
+    args.push(scopeId);
   }
   const nodes = await db.getAllAsync<NodeRow>(
     `SELECT n.* FROM nodes n WHERE ${conds.join(' AND ')}
