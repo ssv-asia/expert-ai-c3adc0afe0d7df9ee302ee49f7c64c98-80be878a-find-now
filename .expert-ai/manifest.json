@@ -1,7 +1,7 @@
 {
   "format": 1,
-  "version": 4,
-  "updatedAt": "2026-12-02T19:07:43.326Z",
+  "version": 5,
+  "updatedAt": "2026-12-02T19:08:33.900Z",
   "files": {
     "index.md": {
       "size": 1007,
@@ -22,6 +22,22 @@
     "dataset.md": {
       "size": 829,
       "updatedAt": "2026-12-02T19:07:43.326Z"
+    },
+    "overview.md": {
+      "size": 905,
+      "updatedAt": "2026-12-02T19:08:33.900Z"
+    },
+    "vision_spec.md": {
+      "size": 1046,
+      "updatedAt": "2026-12-02T19:08:33.900Z"
+    },
+    "open_source_components.md": {
+      "size": 1088,
+      "updatedAt": "2026-12-02T19:08:33.900Z"
+    },
+    "dev_plan.md": {
+      "size": 1578,
+      "updatedAt": "2026-12-02T19:08:33.900Z"
     }
   }
 }
