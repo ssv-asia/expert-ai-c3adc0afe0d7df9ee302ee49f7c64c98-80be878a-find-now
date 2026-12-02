@@ -39,6 +39,9 @@ export default function HomeScreen() {
   const [chosenView, setView] = useState<ViewFilter | null>(null);
   const [sort, setSort] = useState<HomeSort>('added');
   const [expiringOnly, setExpiringOnly] = useState(false);
+  // Big libraries: draw the first screens of tiles at once and more as you scroll, so filters stay instant.
+  const PAGE = 48;
+  const [shownFor, setShownFor] = useState({ key: '', n: PAGE });
   const now = useNow();
 
   const counts = useMemo(() => {
@@ -66,6 +69,16 @@ export default function HomeScreen() {
     if (expiringOnly) list = list.filter((n) => expiryState(n, now));
     return sortNodes(list, expiringOnly && sort === 'added' ? 'expiry' : sort);
   }, [inv, view, sort, expiringOnly, now]);
+
+  const listKey = `${view}|${sort}|${expiringOnly}|${inv.loadedAt}`;
+  const shown = shownFor.key === listKey ? shownFor.n : PAGE;
+  const visible = useMemo(() => nodes.slice(0, shown), [nodes, shown]);
+  const onScroll = (e: { nativeEvent: { contentOffset: { y: number }; contentSize: { height: number }; layoutMeasurement: { height: number } } }) => {
+    const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
+    if (shown < nodes.length && contentSize.height - layoutMeasurement.height - contentOffset.y < 900) {
+      setShownFor({ key: listKey, n: Math.min(nodes.length, shown + PAGE) });
+    }
+  };
 
   const subtitleFor = (n: (typeof nodes)[number]) => (n.ancestors.length ? pathOf(inv, n).slice(0, -1).map((p) => p.name).join(' › ') : undefined);
   const flagFor = (n: (typeof nodes)[number]) => {
@@ -116,7 +129,7 @@ export default function HomeScreen() {
         ) : null}
       </View>
 
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 140, paddingTop: 4 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 140, paddingTop: 4 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" onScroll={onScroll} scrollEventThrottle={64}>
         {!ready ? null : inv.list.length === 0 ? (
           <EmptyState
             symbol="camera"
@@ -143,7 +156,7 @@ export default function HomeScreen() {
         ) : (
           <>
             <BackupReminder />
-            <NodeGrid nodes={nodes} subtitleFor={subtitleFor} flagFor={flagFor} />
+            <NodeGrid nodes={visible} subtitleFor={subtitleFor} flagFor={flagFor} />
             <ThemedText themeColor="textSecondary" style={{ textAlign: 'center', fontSize: 12, paddingTop: 4 }}>
               {nodes.length} {nodes.length === 1 ? 'entry' : 'entries'}{nodes[0] && sort === 'modified' ? ` · latest edit ${timeAgo(nodes[0].updated_at)}` : ''}
             </ThemedText>
