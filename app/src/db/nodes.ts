@@ -1,0 +1,247 @@
+import * as Crypto from 'expo-crypto';
+
+import { deletePhotoFile } from '@/lib/photos';
+
+import { getDb, notifyDataChanged } from './index';
+import type { NodeInput, NodeRow, NodeWithCount } from './types';
+
+const LIVE = 'deleted_at IS NULL';
+
+export async function listChildren(parentId: string | null): Promise<NodeWithCount[]> {
+  const db = await getDb();
+  const where = parentId === null ? 'n.parent_id IS NULL' : 'n.parent_id = ?';
+  return db.getAllAsync<NodeWithCount>(
+    `SELECT n.*, (SELECT COUNT(*) FROM nodes c WHERE c.parent_id = n.id AND c.deleted_at IS NULL) AS child_count
+     FROM nodes n WHERE ${where} AND n.deleted_at IS NULL
+     ORDER BY n.sort ASC, n.created_at ASC`,
+    parentId === null ? [] : [parentId],
+  );
+}
+
+export async function getNode(id: string): Promise<NodeRow | null> {
+  const db = await getDb();
+  return db.getFirstAsync<NodeRow>(`SELECT * FROM nodes WHERE id = ? AND ${LIVE}`, [id]);
+}
+
+/** Ancestors from the top-level node down to (and including) the node itself. */
+export async function getPath(id: string): Promise<NodeRow[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<NodeRow & { depth: number }>(
+    `WITH RECURSIVE up(id, depth) AS (
+       SELECT id, 0 FROM nodes WHERE id = ?
+       UNION ALL
+       SELECT n.parent_id, up.depth + 1 FROM nodes n JOIN up ON n.id = up.id
+        WHERE n.parent_id IS NOT NULL AND up.depth < 64
+     )
+     SELECT n.*, up.depth FROM up JOIN nodes n ON n.id = up.id
+     ORDER BY up.depth DESC`,
+    [id],
+  );
+  return rows;
+}
+
+export function pathLabel(path: NodeRow[], includeSelf = true): string {
+  const parts = (includeSelf ? path : path.slice(0, -1)).map((n) => n.name || 'Untitled');
+  return parts.join(' › ');
+}
+
+/** All live descendants (not including the node itself). */
+export async function getDescendants(id: string): Promise<NodeRow[]> {
+  const db = await getDb();
+  return db.getAllAsync<NodeRow>(
+    `WITH RECURSIVE down(id, depth) AS (
+       SELECT id, 0 FROM nodes WHERE parent_id = ? AND ${LIVE}
+       UNION ALL
+       SELECT n.id, down.depth + 1 FROM nodes n JOIN down ON n.parent_id = down.id
+        WHERE n.deleted_at IS NULL AND down.depth < 64
+     )
+     SELECT n.* FROM nodes n JOIN down ON n.id = down.id ORDER BY n.created_at ASC`,
+    [id],
+  );
+}
+
+export async function getAllNodes(): Promise<NodeRow[]> {
+  const db = await getDb();
+  return db.getAllAsync<NodeRow>(`SELECT * FROM nodes WHERE ${LIVE} ORDER BY created_at ASC`);
+}
+
+export async function countNodes(): Promise<number> {
+  const db = await getDb();
+  const r = await db.getFirstAsync<{ c: number }>(`SELECT COUNT(*) AS c FROM nodes WHERE ${LIVE}`);
+  return r?.c ?? 0;
+}
+
+export async function getTags(nodeId: string): Promise<string[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<{ tag: string }>('SELECT tag FROM tags WHERE node_id = ? ORDER BY tag', [nodeId]);
+  return rows.map((r) => r.tag);
+}
+
+export async function getAllTagsWithCounts(): Promise<{ tag: string; count: number }[]> {
+  const db = await getDb();
+  return db.getAllAsync(
+    `SELECT t.tag AS tag, COUNT(*) AS count FROM tags t JOIN nodes n ON n.id = t.node_id
+     WHERE n.deleted_at IS NULL GROUP BY t.tag ORDER BY count DESC, t.tag ASC`,
+  );
+}
+
+export function normalizeTag(t: string): string {
+  return t.trim().toLowerCase().replace(/\s+/g, ' ').slice(0, 40);
+}
+
+export async function setTags(nodeId: string, tags: string[]) {
+  const db = await getDb();
+  const clean = Array.from(new Set(tags.map(normalizeTag).filter(Boolean)));
+  await db.withTransactionAsync(async () => {
+    await db.runAsync('DELETE FROM tags WHERE node_id = ?', [nodeId]);
+    for (const tag of clean) {
+      await db.runAsync('INSERT OR IGNORE INTO tags(node_id, tag) VALUES (?, ?)', [nodeId, tag]);
+    }
+  });
+  notifyDataChanged();
+}
+
+export async function createNode(input: NodeInput, opts: { id?: string; silent?: boolean } = {}): Promise<NodeRow> {
+  const db = await getDb();
+  const id = opts.id ?? Crypto.randomUUID();
+  const now = Date.now();
+  const next = await db.getFirstAsync<{ m: number | null }>(
+    `SELECT MAX(sort) AS m FROM nodes WHERE ${input.parent_id === null ? 'parent_id IS NULL' : 'parent_id = ?'}`,
+    input.parent_id === null ? [] : [input.parent_id],
+  );
+  const sort = (next?.m ?? -1) + 1;
+  await db.runAsync(
+    `INSERT INTO nodes(id, parent_id, kind, name, notes, photo_uri, cutout_uri, qty, sort, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      id,
+      input.parent_id,
+      input.kind,
+      input.name.trim(),
+      input.notes ?? null,
+      input.photo_uri ?? null,
+      input.cutout_uri ?? null,
+      Math.max(1, input.qty ?? 1),
+      sort,
+      now,
+      now,
+    ],
+  );
+  if (input.tags?.length) {
+    for (const tag of Array.from(new Set(input.tags.map(normalizeTag).filter(Boolean)))) {
+      await db.runAsync('INSERT OR IGNORE INTO tags(node_id, tag) VALUES (?, ?)', [id, tag]);
+    }
+  }
+  if (!opts.silent) notifyDataChanged();
+  return (await getNode(id))!;
+}
+
+export type NodePatch = Partial<Pick<NodeRow, 'kind' | 'name' | 'notes' | 'photo_uri' | 'cutout_uri' | 'qty'>>;
+
+export async function updateNode(id: string, patch: NodePatch) {
+  const db = await getDb();
+  const sets: string[] = [];
+  const vals: (string | number | null)[] = [];
+  for (const [k, v] of Object.entries(patch)) {
+    if (v === undefined) continue;
+    sets.push(`${k} = ?`);
+    vals.push(k === 'name' && typeof v === 'string' ? v.trim() : (v as string | number | null));
+  }
+  if (!sets.length) return;
+  sets.push('updated_at = ?');
+  vals.push(Date.now());
+  vals.push(id);
+  await db.runAsync(`UPDATE nodes SET ${sets.join(', ')} WHERE id = ?`, vals);
+  notifyDataChanged();
+}
+
+/** Ids that are the node itself or any descendant (used to forbid moving into own subtree). */
+export async function subtreeIds(id: string): Promise<string[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<{ id: string }>(
+    `WITH RECURSIVE down(id, depth) AS (
+       SELECT id, 0 FROM nodes WHERE id = ?
+       UNION ALL
+       SELECT n.id, down.depth + 1 FROM nodes n JOIN down ON n.parent_id = down.id WHERE down.depth < 64
+     ) SELECT id FROM down`,
+    [id],
+  );
+  return rows.map((r) => r.id);
+}
+
+export async function moveNode(id: string, newParentId: string | null) {
+  if (newParentId !== null) {
+    const ids = await subtreeIds(id);
+    if (ids.includes(newParentId)) throw new Error('You cannot move something inside itself.');
+  }
+  const db = await getDb();
+  const next = await db.getFirstAsync<{ m: number | null }>(
+    `SELECT MAX(sort) AS m FROM nodes WHERE ${newParentId === null ? 'parent_id IS NULL' : 'parent_id = ?'}`,
+    newParentId === null ? [] : [newParentId],
+  );
+  await db.runAsync('UPDATE nodes SET parent_id = ?, sort = ?, updated_at = ? WHERE id = ?', [
+    newParentId,
+    (next?.m ?? -1) + 1,
+    Date.now(),
+    id,
+  ]);
+  notifyDataChanged();
+}
+
+/** Soft-delete a node and its whole subtree. */
+export async function deleteNode(id: string) {
+  const db = await getDb();
+  const ids = await subtreeIds(id);
+  const now = Date.now();
+  await db.withTransactionAsync(async () => {
+    for (const nid of ids) {
+      await db.runAsync('UPDATE nodes SET deleted_at = ?, updated_at = ? WHERE id = ?', [now, now, nid]);
+    }
+  });
+  notifyDataChanged();
+}
+
+/** Hard-delete everything, including photo files. */
+export async function wipeAll() {
+  const db = await getDb();
+  const rows = await db.getAllAsync<{ photo_uri: string | null; cutout_uri: string | null }>(
+    'SELECT photo_uri, cutout_uri FROM nodes',
+  );
+  for (const r of rows) {
+    deletePhotoFile(r.photo_uri);
+    deletePhotoFile(r.cutout_uri);
+  }
+  await db.withTransactionAsync(async () => {
+    await db.runAsync('DELETE FROM tags');
+    await db.runAsync('DELETE FROM nodes');
+  });
+  notifyDataChanged();
+}
+
+export type SearchHit = { node: NodeRow; path: NodeRow[]; matchedTag?: string };
+
+export async function search(query: string, tag: string | null, limit = 60): Promise<SearchHit[]> {
+  const db = await getDb();
+  const q = query.trim().toLowerCase();
+  if (!q && !tag) return [];
+  const conds: string[] = ['n.deleted_at IS NULL'];
+  const args: string[] = [];
+  if (q) {
+    const like = `%${q.replace(/[%_]/g, (m) => '\\' + m)}%`;
+    conds.push(
+      `(LOWER(n.name) LIKE ? ESCAPE '\\' OR LOWER(IFNULL(n.notes,'')) LIKE ? ESCAPE '\\'
+        OR EXISTS (SELECT 1 FROM tags t WHERE t.node_id = n.id AND t.tag LIKE ? ESCAPE '\\'))`,
+    );
+    args.push(like, like, like);
+  }
+  if (tag) {
+    conds.push('EXISTS (SELECT 1 FROM tags t WHERE t.node_id = n.id AND t.tag = ?)');
+    args.push(tag);
+  }
+  const nodes = await db.getAllAsync<NodeRow>(
+    `SELECT n.* FROM nodes n WHERE ${conds.join(' AND ')}
+     ORDER BY (LOWER(n.name) = ?) DESC, (LOWER(n.name) LIKE ?) DESC, n.updated_at DESC LIMIT ${limit}`,
+    [...args, q, `${q}%`],
+  );
+  return Promise.all(nodes.map(async (node) => ({ node, path: await getPath(node.id) })));
+}

@@ -34,3 +34,10 @@ Honest status: the repo currently contains documentation only. There is no app c
 - RevenueCat subscription, paywall, App Store / Play Store assets, privacy disclosures.
 
 Time estimates are deliberately omitted until scope decisions are made.
+
+## Status update
+- **Build 0: done** (Expo skeleton, lint, typecheck, CI workflow, EAS config). Not done: unit tests, design polish against reference screenshots.
+- **Build 1: implemented, untested on a device.** Tree of places, camera capture with suggested names, search with paths, tags, quantities, move, delete, QR labels (print/PDF/scan), JSON/CSV export, JSON import.
+- **Pulled forward from later builds** because v1 is fully free with no gating: QR labels, file-based sharing and import.
+- **Still open:** cut-out thumbnails (native module), cloud sync and live sharing (backend), subscription gating (deliberately deferred), the UX teardown of the reference apps.
+- **Minimum iOS:** 16.4 (see `03-tech.md`).

@@ -44,3 +44,7 @@ To fill in per app: home screen, add-item flow, box detail, search, item cards (
 
 ## Design library question (PENDING)
 We cannot determine either app's UI toolkit from listings. The design goal is clear without it: a simple, native-feeling iOS look (system fonts, SF Symbols, large titles, sheets, native gestures). See `03-tech.md` for how to achieve that in Expo.
+
+## Research log
+- Requested sources: box-ray.com, boxorganizer.app and both App Store pages. All four hosts were blocked by the sandbox network policy, so none could be read. Only search-result snippets (above) were used.
+- To finish: screenshots from both apps attached in chat, or the page text pasted in.

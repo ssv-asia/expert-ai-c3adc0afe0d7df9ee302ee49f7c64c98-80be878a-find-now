@@ -1,0 +1,315 @@
+import { CameraView, useCameraPermissions } from 'expo-camera';
+import { Image } from 'expo-image';
+import * as Haptics from 'expo-haptics';
+import * as ImagePicker from 'expo-image-picker';
+import { router, useLocalSearchParams } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { ThemedText } from '@/components/themed-text';
+import { Button, Chip, EmptyState, PressableScale } from '@/components/ui';
+import { createNode, getNode } from '@/db/nodes';
+import { NODE_KINDS, KIND_LABEL, defaultChildKind, type NodeKind } from '@/db/types';
+import { useTheme } from '@/hooks/use-theme';
+import { savePhoto } from '@/lib/photos';
+import { getAutoSuggest, getApiKey } from '@/lib/settings';
+import { suggestName, SuggestUnavailable } from '@/lib/suggest';
+
+type Params = { parentId?: string; parentKind?: string; mode?: 'camera' | 'library' };
+
+export default function CaptureScreen() {
+  const params = useLocalSearchParams<Params>();
+  const parentId = params.parentId ? params.parentId : null;
+  const parentKind = (params.parentKind || null) as NodeKind | null;
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const [perm, requestPerm] = useCameraPermissions();
+  const camRef = useRef<CameraView>(null);
+
+  const [flash, setFlash] = useState<'off' | 'on'>('off');
+  const [shooting, setShooting] = useState(false);
+  const [photoUri, setPhotoUri] = useState<string | null>(null);
+  const [name, setName] = useState('');
+  const [kind, setKind] = useState<NodeKind>(defaultChildKind(parentKind));
+  const [qty, setQty] = useState(1);
+  const [tags, setTags] = useState<string[]>([]);
+  const [suggesting, setSuggesting] = useState(false);
+  const [suggestNote, setSuggestNote] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [savedCount, setSavedCount] = useState(0);
+  const parentNameRef = useRef<string | undefined>(undefined);
+  const nameTouched = useRef(false);
+  const runId = useRef(0);
+
+  useEffect(() => {
+    if (parentId) getNode(parentId).then((n) => (parentNameRef.current = n?.name || undefined));
+  }, [parentId]);
+
+  const resetForNext = useCallback(() => {
+    runId.current += 1;
+    setPhotoUri(null);
+    setName('');
+    setTags([]);
+    setQty(1);
+    setSuggestNote(null);
+    setSuggesting(false);
+    nameTouched.current = false;
+  }, []);
+
+  const startSuggest = useCallback(async (uri: string) => {
+    const mine = ++runId.current;
+    const [auto, key] = await Promise.all([getAutoSuggest(), getApiKey()]);
+    if (!auto || !key) {
+      setSuggestNote(key ? null : 'Add an API key in Settings for automatic names.');
+      return;
+    }
+    setSuggesting(true);
+    setSuggestNote(null);
+    try {
+      const s = await suggestName(uri, { parentName: parentNameRef.current, kind });
+      if (mine !== runId.current) return;
+      if (s.name && !nameTouched.current) setName(s.name);
+      if (s.tags.length) setTags(s.tags);
+    } catch (e) {
+      if (mine !== runId.current) return;
+      setSuggestNote(e instanceof SuggestUnavailable ? e.message : 'Could not suggest a name. Type one instead.');
+    } finally {
+      if (mine === runId.current) setSuggesting(false);
+    }
+  }, [kind]);
+
+  const onPhoto = useCallback(
+    (uri: string) => {
+      setPhotoUri(uri);
+      startSuggest(uri);
+    },
+    [startSuggest],
+  );
+
+  const pickFromLibrary = useCallback(async () => {
+    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.9 });
+    if (res.canceled || !res.assets?.[0]) {
+      if (!photoUri && params.mode === 'library') router.back();
+      return;
+    }
+    onPhoto(res.assets[0].uri);
+  }, [onPhoto, photoUri, params.mode]);
+
+  useEffect(() => {
+    // Open the system picker once on entry when launched in library mode.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (params.mode === 'library') pickFromLibrary();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const shoot = useCallback(async () => {
+    if (!camRef.current || shooting) return;
+    setShooting(true);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    try {
+      const pic = await camRef.current.takePictureAsync({ quality: 0.85 });
+      if (pic?.uri) onPhoto(pic.uri);
+    } catch (e) {
+      Alert.alert('Camera error', e instanceof Error ? e.message : String(e));
+    } finally {
+      setShooting(false);
+    }
+  }, [shooting, onPhoto]);
+
+  const save = useCallback(
+    async (another: boolean) => {
+      if (!photoUri || saving) return;
+      setSaving(true);
+      try {
+        const rel = await savePhoto(photoUri);
+        await createNode({
+          parent_id: parentId,
+          kind,
+          name: name.trim() || 'Untitled',
+          photo_uri: rel,
+          qty: kind === 'item' ? qty : 1,
+          tags,
+        });
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+        if (another) {
+          setSavedCount((c) => c + 1);
+          resetForNext();
+        } else {
+          router.back();
+        }
+      } catch (e) {
+        Alert.alert('Could not save', e instanceof Error ? e.message : String(e));
+      } finally {
+        setSaving(false);
+      }
+    },
+    [photoUri, saving, parentId, kind, name, qty, tags, resetForNext],
+  );
+
+  // ---- library mode waiting for picker ----
+  if (!photoUri && params.mode === 'library') {
+    return <View style={{ flex: 1, backgroundColor: theme.background }} />;
+  }
+
+  // ---- review ----
+  if (photoUri) {
+    return (
+      <KeyboardAvoidingView
+        style={{ flex: 1, backgroundColor: theme.background }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView
+          contentContainerStyle={{ paddingBottom: 32 + insets.bottom }}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive">
+          <View style={{ height: 320, backgroundColor: '#000' }}>
+            <Image source={{ uri: photoUri }} style={{ flex: 1 }} contentFit="cover" />
+            <PressableScale
+              onPress={() => router.back()}
+              accessibilityLabel="Close"
+              style={[styles.round, { position: 'absolute', top: insets.top + 8, left: 16 }]}>
+              <SymbolView name="xmark" size={16} tintColor="#fff" />
+            </PressableScale>
+          </View>
+
+          <View style={{ padding: 16, gap: 14 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <TextInput
+                value={name}
+                onChangeText={(t) => {
+                  nameTouched.current = true;
+                  setName(t);
+                }}
+                placeholder={suggesting ? 'Thinking…' : 'Name'}
+                placeholderTextColor={theme.textSecondary}
+                autoFocus={false}
+                returnKeyType="done"
+                style={{
+                  flex: 1,
+                  fontSize: 24,
+                  fontWeight: '700',
+                  color: theme.text,
+                  backgroundColor: theme.backgroundElement,
+                  borderRadius: 14,
+                  paddingHorizontal: 14,
+                  height: 56,
+                }}
+              />
+              {suggesting ? <ActivityIndicator /> : null}
+            </View>
+            {suggestNote ? (
+              <ThemedText themeColor="textSecondary" type="small">
+                {suggestNote}
+              </ThemedText>
+            ) : null}
+
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {NODE_KINDS.map((k) => (
+                <Chip key={k} label={KIND_LABEL[k]} selected={kind === k} onPress={() => setKind(k)} />
+              ))}
+            </View>
+
+            {kind === 'item' ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+                <ThemedText themeColor="textSecondary" type="smallBold">QUANTITY</ThemedText>
+                <PressableScale onPress={() => setQty((q) => Math.max(1, q - 1))} style={[styles.step, { backgroundColor: theme.backgroundSelected }]}>
+                  <SymbolView name="minus" size={16} tintColor={theme.text} />
+                </PressableScale>
+                <Text style={{ color: theme.text, fontSize: 20, fontWeight: '700', minWidth: 28, textAlign: 'center' }}>{qty}</Text>
+                <PressableScale onPress={() => setQty((q) => q + 1)} style={[styles.step, { backgroundColor: theme.backgroundSelected }]}>
+                  <SymbolView name="plus" size={16} tintColor={theme.text} />
+                </PressableScale>
+              </View>
+            ) : null}
+
+            {tags.length > 0 ? (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {tags.map((t) => (
+                  <Chip key={t} label={t} onRemove={() => setTags((cur) => cur.filter((x) => x !== t))} />
+                ))}
+              </View>
+            ) : null}
+
+            <Button title="Save" icon="checkmark" onPress={() => save(false)} disabled={saving} />
+            <Button title="Save & Add Another" icon="camera" kind="secondary" onPress={() => save(true)} disabled={saving} />
+            <Button title="Retake" kind="secondary" onPress={resetForNext} disabled={saving} />
+            {savedCount > 0 ? (
+              <ThemedText themeColor="textSecondary" type="small" style={{ textAlign: 'center' }}>
+                {savedCount} saved this session
+              </ThemedText>
+            ) : null}
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    );
+  }
+
+  // ---- camera ----
+  if (!perm) return <View style={{ flex: 1, backgroundColor: '#000' }} />;
+  if (!perm.granted) {
+    return (
+      <View style={{ flex: 1, backgroundColor: theme.background, justifyContent: 'center' }}>
+        <EmptyState symbol="camera" title="Camera access needed" body="Find Now takes a photo of each place, box and item.">
+          <Button title="Allow Camera" onPress={requestPerm} />
+          <Button title="Choose from Library" kind="secondary" onPress={pickFromLibrary} />
+          <Button title="Cancel" kind="secondary" onPress={() => router.back()} />
+        </EmptyState>
+      </View>
+    );
+  }
+
+  return (
+    <View style={{ flex: 1, backgroundColor: '#000' }}>
+      <CameraView ref={camRef} style={StyleSheet.absoluteFill} facing="back" flash={flash} />
+      <View style={[styles.topBar, { top: insets.top + 8 }]}>
+        <PressableScale onPress={() => router.back()} accessibilityLabel="Close" style={styles.round}>
+          <SymbolView name="xmark" size={16} tintColor="#fff" />
+        </PressableScale>
+        {savedCount > 0 ? <Text style={styles.counter}>{savedCount} saved</Text> : null}
+        <PressableScale
+          onPress={() => setFlash((f) => (f === 'off' ? 'on' : 'off'))}
+          accessibilityLabel="Flash"
+          style={styles.round}>
+          <SymbolView name={flash === 'on' ? 'bolt.fill' : 'bolt.slash.fill'} size={16} tintColor="#fff" />
+        </PressableScale>
+      </View>
+      <View style={[styles.bottomBar, { paddingBottom: insets.bottom + 24 }]}>
+        <PressableScale onPress={pickFromLibrary} accessibilityLabel="Library" style={styles.round}>
+          <SymbolView name="photo.on.rectangle" size={18} tintColor="#fff" />
+        </PressableScale>
+        <PressableScale onPress={shoot} haptic={false} scaleTo={0.9} accessibilityLabel="Take photo" style={styles.shutterOuter}>
+          <View style={[styles.shutterInner, shooting && { opacity: 0.5 }]} />
+        </PressableScale>
+        <View style={{ width: 44 }} />
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  round: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  topBar: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  counter: { color: '#fff', fontWeight: '700', backgroundColor: 'rgba(0,0,0,0.45)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, overflow: 'hidden' },
+  bottomBar: { position: 'absolute', left: 24, right: 24, bottom: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  shutterOuter: { width: 82, height: 82, borderRadius: 41, borderWidth: 4, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+  shutterInner: { width: 64, height: 64, borderRadius: 32, backgroundColor: '#fff' },
+  step: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+});

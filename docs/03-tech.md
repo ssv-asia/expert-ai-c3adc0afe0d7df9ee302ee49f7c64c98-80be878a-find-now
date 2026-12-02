@@ -59,3 +59,14 @@ Jest + React Native Testing Library for logic/UI; Maestro or Detox for smoke flo
 
 ## Privacy
 Photos of homes are sensitive. Local-first by default; any upload (recognition, sync) is explicit, disclosed and deletable.
+
+## Implementation status (v0.1 scaffold, in `app/`)
+- Expo SDK 58, React Native 0.88, Expo Router with native tabs (SF Symbols, native large-title look). TypeScript strict; typecheck, lint and an iOS Metro bundle pass in CI.
+- **Minimum iOS is 16.4, not 16.0.** Expo SDK 58's native core (`ExpoModulesCore`) requires iOS 16.4. Supporting 16.0 to 16.3 would mean an older SDK, which would trade away newer iOS features. Newer iOS versions are not capped; iOS 26+ gets the native glass tab bar automatically.
+- Data: `expo-sqlite`, recursive `nodes` plus `tags` tables. Search currently uses `LIKE` (fast enough for thousands of rows); FTS5 is not implemented yet.
+- Photos are stored as paths relative to the app document directory so they survive app updates.
+- Suggestions: `suggestName()` calls a vision model directly with a user-entered key kept in the Keychain. **Test builds only.** A public release must route this through our own backend.
+- QR labels: `qrcode-generator` (pure JS) renders SVG for screen and print; scanning uses `expo-camera`.
+- Share/backup: JSON (optionally with embedded photos), CSV, JSON import. This is file-based sharing; there is no cloud sync yet (Build 3).
+- Background removal (cut-outs): the UI and data model support a `cutout_uri`, but **nothing generates one yet**. It needs a small native module (iOS Vision foreground mask, iOS 17+) and therefore a custom development build instead of Expo Go.
+- Not verified on a device or simulator: the app has been type-checked, linted, bundled and its SQL tested against SQLite, but never launched.
