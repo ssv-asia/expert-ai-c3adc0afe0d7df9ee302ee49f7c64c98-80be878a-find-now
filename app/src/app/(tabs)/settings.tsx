@@ -1,4 +1,5 @@
 import * as Haptics from 'expo-haptics';
+import { router } from 'expo-router';
 import { SymbolView, type SFSymbol } from '@/components/icon';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Switch, Text, TextInput, View } from 'react-native';
@@ -174,6 +175,12 @@ export default function SettingsScreen() {
           title="Export everything (no photos)"
           subtitle="Smaller file"
           onPress={() => run('Export', async () => `Exported ${await shareInventoryJson(null, false)} items.`)}
+        />
+        <Row
+          icon="qrcode"
+          title="Print QR labels for all boxes"
+          subtitle="Stickers that open the right box when scanned"
+          onPress={() => router.push({ pathname: '/label', params: { id: 'all' } })}
         />
         <Row
           icon="tablecells"

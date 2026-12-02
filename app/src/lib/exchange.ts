@@ -174,57 +174,74 @@ export async function importInventoryJson(parentId: string | null): Promise<numb
 
 // ---------- QR labels ----------
 
-export type LabelSpec = { id: string; name: string; path: string };
+export type LabelSpec = { id: string; name: string; path: string; code?: string | null };
+
+export type LabelSize = 'small' | 'medium' | 'large';
+export type LabelOptions = { size: LabelSize; copies: number };
+export const LABEL_SIZES: Record<LabelSize, { title: string; w: number; h: number; qr: number; name: number; path: number }> = {
+  small: { title: 'Small 62×29 mm', w: 62, h: 29, qr: 22, name: 11, path: 6.5 },
+  medium: { title: 'Medium 90×38 mm', w: 90, h: 38, qr: 30, name: 15, path: 8.5 },
+  large: { title: 'Large 100×60 mm', w: 100, h: 60, qr: 46, name: 20, path: 10 },
+};
 
 export async function labelSpecFor(id: string): Promise<LabelSpec | null> {
   const path = await getPath(id);
   const node = path[path.length - 1];
   if (!node) return null;
-  return { id, name: node.name || 'Untitled', path: pathLabel(path, false) };
+  return { id, name: node.name || 'Untitled', path: pathLabel(path, false), code: node.code };
 }
 
 function esc(s: string) {
   return s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 }
 
-export function labelsHtml(labels: LabelSpec[]): string {
+export function labelsHtml(labels: LabelSpec[], opts: LabelOptions = { size: 'medium', copies: 1 }): string {
+  const z = LABEL_SIZES[opts.size];
+  const copies = Math.min(20, Math.max(1, Math.round(opts.copies) || 1));
   const cells = labels
+    .flatMap((l) => Array.from({ length: copies }, () => l))
     .map(
       (l) => `<div class="label">
         <div class="qr">${qrSvg(nodeQrPayload(l.id), 8, 1)}</div>
-        <div class="txt"><div class="name">${esc(l.name)}</div><div class="path">${esc(l.path)}</div></div>
+        <div class="txt">${l.code ? `<div class="code">${esc(l.code)}</div>` : ''}<div class="name">${esc(l.name)}</div><div class="path">${esc(l.path)}</div></div>
       </div>`,
     )
     .join('');
   return `<!doctype html><html><head><meta charset="utf-8"><style>
-    @page { margin: 12mm; }
+    @page { margin: 10mm; }
     body { font-family: -apple-system, Helvetica, Arial, sans-serif; margin: 0; }
-    .grid { display: flex; flex-wrap: wrap; gap: 6mm; }
-    .label { width: 90mm; height: 38mm; border: 1px solid #999; border-radius: 3mm; padding: 3mm;
-      display: flex; align-items: center; gap: 4mm; box-sizing: border-box; page-break-inside: avoid; }
-    .qr { width: 30mm; height: 30mm; flex: none; } .qr svg { width: 100%; height: 100%; }
-    .name { font-size: 15pt; font-weight: 700; line-height: 1.15; word-break: break-word; }
-    .path { font-size: 8.5pt; color: #555; margin-top: 2mm; word-break: break-word; }
+    .grid { display: flex; flex-wrap: wrap; gap: 4mm; }
+    .label { width: ${z.w}mm; height: ${z.h}mm; border: 1px solid #999; border-radius: 3mm; padding: 2.5mm;
+      display: flex; align-items: center; gap: 3mm; box-sizing: border-box; page-break-inside: avoid; overflow: hidden; }
+    .qr { width: ${z.qr}mm; height: ${z.qr}mm; flex: none; } .qr svg { width: 100%; height: 100%; }
+    .code { font-size: ${z.name + 3}pt; font-weight: 800; letter-spacing: .5pt; line-height: 1; }
+    .name { font-size: ${z.name}pt; font-weight: 700; line-height: 1.15; word-break: break-word; }
+    .path { font-size: ${z.path}pt; color: #555; margin-top: 1.5mm; word-break: break-word; }
   </style></head><body><div class="grid">${cells}</div></body></html>`;
 }
 
-export async function printLabels(labels: LabelSpec[]) {
-  await printHtml(labelsHtml(labels));
+export async function printLabels(labels: LabelSpec[], opts?: LabelOptions) {
+  await printHtml(labelsHtml(labels, opts));
 }
 
-export async function shareLabelsPdf(labels: LabelSpec[]) {
-  await sharePdfFromHtml(labelsHtml(labels));
+export async function shareLabelsPdf(labels: LabelSpec[], opts?: LabelOptions) {
+  await sharePdfFromHtml(labelsHtml(labels, opts));
 }
 
-/** Label specs for a node and every container/furniture/room inside it. */
-export async function labelSpecsForSubtree(rootId: string, includeItems = false): Promise<LabelSpec[]> {
-  const root = await getNode(rootId);
-  if (!root) return [];
-  const nodes = [root, ...(await getDescendants(rootId))].filter((n) => includeItems || n.kind !== 'item');
+/** Label specs for a node (or, with null, everything) and every place/box inside it. Items only when asked. */
+export async function labelSpecsForSubtree(rootId: string | null, includeItems = false): Promise<LabelSpec[]> {
+  let nodes: NodeRow[];
+  if (rootId === null) nodes = await getAllNodes();
+  else {
+    const root = await getNode(rootId);
+    if (!root) return [];
+    nodes = [root, ...(await getDescendants(rootId))];
+  }
+  nodes = nodes.filter((n) => includeItems || n.kind !== 'item');
   const specs: LabelSpec[] = [];
   for (const n of nodes) {
-    const s = await labelSpecFor(n.id);
-    if (s) specs.push(s);
+    const sp = await labelSpecFor(n.id);
+    if (sp) specs.push(sp);
   }
   return specs;
 }
