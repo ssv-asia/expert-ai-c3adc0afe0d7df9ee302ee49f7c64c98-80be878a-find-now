@@ -54,7 +54,7 @@ export function NodeTile({ node, width, aspect = 1 }: { node: NodeWithCount; wid
           </View>
         ) : null}
         {node.kind === 'item' && node.qty > 1 ? (
-          <View style={[styles.badge, { backgroundColor: theme.accent, left: 8, right: undefined }]}>
+          <View style={[styles.badge, { backgroundColor: theme.accent, left: 8, right: 'auto' }]}>
             <Text style={{ color: theme.onAccent, fontSize: 12, fontWeight: '700' }}>×{node.qty}</Text>
           </View>
         ) : null}

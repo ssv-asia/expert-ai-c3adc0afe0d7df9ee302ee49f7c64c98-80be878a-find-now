@@ -103,13 +103,8 @@ export default function NodeDetail() {
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{ paddingBottom: 120 }}>
         {cut || photo ? (
-          <View style={{ height: 280, backgroundColor: cut ? theme.accentSoft : theme.backgroundSelected }}>
-            <Image
-              source={{ uri: (cut ?? photo)! }}
-              style={{ flex: 1, margin: cut ? 16 : 0 }}
-              contentFit={cut ? 'contain' : 'cover'}
-              transition={150}
-            />
+          <View style={{ height: 240, marginHorizontal: 16, marginTop: 4, borderRadius: 22, overflow: 'hidden', backgroundColor: theme.backgroundElement }}>
+            <Image source={{ uri: (cut ?? photo)! }} style={{ flex: 1 }} contentFit={cut ? 'contain' : 'cover'} transition={150} />
           </View>
         ) : null}
 

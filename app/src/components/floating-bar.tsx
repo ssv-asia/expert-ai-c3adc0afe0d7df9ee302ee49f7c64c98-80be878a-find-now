@@ -45,7 +45,7 @@ export function FloatingBar({
         <BlurView
           intensity={Platform.OS === 'web' ? 40 : 70}
           tint={scheme === 'dark' ? 'systemChromeMaterialDark' : 'systemChromeMaterialLight'}
-          style={[styles.pill, { backgroundColor: scheme === 'dark' ? 'rgba(40,40,42,0.55)' : 'rgba(255,255,255,0.7)' }]}>
+          style={[styles.pill, { backgroundColor: scheme === 'dark' ? 'rgba(40,40,42,0.82)' : 'rgba(255,255,255,0.88)' }]}>
           <SymbolView name="magnifyingglass" size={18} tintColor={theme.textSecondary} />
           <Text style={{ color: theme.textSecondary, fontSize: 17 }}>{placeholder}</Text>
         </BlurView>

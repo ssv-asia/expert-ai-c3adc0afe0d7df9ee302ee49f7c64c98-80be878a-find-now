@@ -25,16 +25,19 @@ async function loadUrl(rel: string): Promise<string | undefined> {
 }
 
 export function usePhotoUri(rel: string | null | undefined): string | undefined {
-  const [, force] = useState(0);
+  // The URL lives in state (not read from the cache during render) so the React
+  // Compiler cannot memoise a stale "not loaded yet" result.
+  const [url, setUrl] = useState<{ rel: string; url: string } | undefined>(undefined);
   useEffect(() => {
-    if (!rel || urlCache.has(rel)) return;
+    if (!rel) return;
     let live = true;
-    loadUrl(rel).then(() => live && force((n) => n + 1));
+    loadUrl(rel).then((u) => live && u && setUrl({ rel, url: u }));
     return () => {
       live = false;
     };
   }, [rel]);
-  return rel ? urlCache.get(rel) : undefined;
+  if (!rel) return undefined;
+  return url?.rel === rel ? url.url : urlCache.get(rel);
 }
 
 async function decode(sourceUri: string): Promise<ImageBitmap> {
