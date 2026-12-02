@@ -1,0 +1,36 @@
+# Find Now – Roadmap
+
+Honest status: the repo currently contains documentation only. There is no app code, CI workflow or assets. Earlier docs that said otherwise were wrong.
+
+## Blocking questions before Build 1
+1. Confirm Expo + TypeScript (recommended).
+2. Pick recognition approach (see `03-tech.md`; recommended: hosted vision API behind a backend function).
+3. Background removal in Build 1 or later (recommended: later).
+4. Complete the UX teardown with screenshots (`02-research.md`) so the UI can be matched to the target feel.
+
+## Build 0 – Foundations
+- Expo app skeleton (TypeScript, Expo Router), lint, typecheck, tests.
+- GitHub Actions CI; EAS project configured.
+- Design tokens and a small set of native-feeling components.
+
+## Build 1 – MVP (local-first)
+- SQLite schema and data layer with tests.
+- Home → Rooms → nested nodes; breadcrumb navigation.
+- Camera capture, photo attach, name suggestion, confirm/edit.
+- Search with full path results.
+- JSON/CSV export and share sheet.
+- Exit criteria: add a room, a shelf, a box and 3 items from photos in under 2 minutes; find an item by search; export and re-read the data.
+
+## Build 2 – Visual polish
+- Background-removed cut-outs (iOS first).
+- Tactile interactions: haptics, drag to move, swipe to accept/reject suggestions.
+- QR labels for containers.
+
+## Build 3 – Cloud and sharing
+- Supabase auth, sync, sharing with roles, conflict handling.
+- Read-only shared web view.
+
+## Build 4 – Monetisation and release
+- RevenueCat subscription, paywall, App Store / Play Store assets, privacy disclosures.
+
+Time estimates are deliberately omitted until scope decisions are made.

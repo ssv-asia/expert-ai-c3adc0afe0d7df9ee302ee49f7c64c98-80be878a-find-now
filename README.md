@@ -1,2 +1,11 @@
-# expert-ai-c3adc0afe0d7df9ee302ee49f7c64c98-80be878a-find-now
-Private Expert AI archive: find now — iOS/web-first app for instant physical item discovery, image recognition, inventory management
+# Find Now
+
+An iOS/Android app (Expo) for organising a home or storage **starting from areas and rooms**, down to individual items, with photo-based capture and fast search.
+
+Status: planning. No app code yet.
+
+## Docs
+- [Product spec](docs/01-product.md) – vision, data model, MVP scope
+- [Competitor research](docs/02-research.md) – BoxRay and BoxOrganizer (UX teardown pending screenshots)
+- [Technical spec](docs/03-tech.md) – stack, schema, open decisions
+- [Roadmap](docs/04-roadmap.md) – builds and blocking questions
