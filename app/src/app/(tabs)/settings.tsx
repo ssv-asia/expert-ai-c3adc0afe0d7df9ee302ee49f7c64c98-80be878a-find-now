@@ -120,6 +120,8 @@ export default function SettingsScreen() {
               subtitle="Free, no account or key. Reads the photo and any printed text right here in your browser, and nothing is uploaded. Downloads about 25 MB the first time."
               right={
                 <Switch
+                  trackColor={{ true: theme.accent, false: theme.backgroundSelected }}
+                  thumbColor={theme.onAccent === '#FFFFFF' ? '#FFFFFF' : '#000000'}
                   value={localAi}
                   onValueChange={(v) => {
                     setLocalAiState(v);

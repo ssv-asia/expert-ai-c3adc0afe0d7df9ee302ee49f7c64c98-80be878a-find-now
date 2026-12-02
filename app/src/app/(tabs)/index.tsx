@@ -12,6 +12,7 @@ import { Button, Chip, EmptyState, PressableScale } from '@/components/ui';
 import { Fonts } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { showAddMenu } from '@/lib/add-menu';
+import { demoSupported, loadDemo } from '@/lib/demo';
 import { dialog } from '@/lib/dialog';
 import {
   HOME_SORT_LABEL,
@@ -123,6 +124,7 @@ export default function HomeScreen() {
             body="Photograph a room, a box or a thing. Find Now names it, cuts it out and files it. Search finds it later.">
             <View style={{ gap: 12, alignSelf: 'stretch' }}>
               <Button title="Add first photo" icon="camera" onPress={() => showAddMenu(null, null)} />
+              {demoSupported ? <Button title="See it with a demo library" kind="secondary" onPress={() => loadDemo().catch((e) => dialog('Demo failed', String(e?.message ?? e)))} /> : null}
             </View>
           </EmptyState>
         ) : searching ? (
