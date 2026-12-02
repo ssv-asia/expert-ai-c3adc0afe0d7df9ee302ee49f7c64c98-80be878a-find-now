@@ -1,7 +1,7 @@
 {
   "format": 1,
-  "version": 5,
-  "updatedAt": "2026-12-02T19:08:33.900Z",
+  "version": 6,
+  "updatedAt": "2026-12-02T19:10:39.670Z",
   "files": {
     "index.md": {
       "size": 1007,
@@ -38,6 +38,10 @@
     "dev_plan.md": {
       "size": 1578,
       "updatedAt": "2026-12-02T19:08:33.900Z"
+    },
+    "mvp_spec.md": {
+      "size": 7180,
+      "updatedAt": "2026-12-02T19:10:39.670Z"
     }
   }
 }
