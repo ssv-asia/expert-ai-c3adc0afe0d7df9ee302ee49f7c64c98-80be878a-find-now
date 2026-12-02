@@ -24,3 +24,5 @@ export async function findObjects(_url: string): Promise<{ blobs: Blob2[]; cover
 export async function cropToBlob(_url: string, _box: { x: number; y: number; w: number; h: number }): Promise<Blob> {
   throw new Error('Not available on this device yet.');
 }
+
+export function warmUpMl() {}

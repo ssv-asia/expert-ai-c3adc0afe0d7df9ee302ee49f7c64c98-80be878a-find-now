@@ -29,14 +29,21 @@ function editDistanceAtMostOne(a: string, b: string): boolean {
 
 const BY_NORM = new Map(BRANDS.map((b) => [norm(b), b]));
 
-/** Brand for a single word (or two joined words), or null. */
-export function matchBrand(word: string): string | null {
+/** Brands whose logos are big and distinctive: a faint read of them is believable. Others need a clear read. */
+export const LOGO_BRANDS = new Set(['DJI', 'GoPro', 'Sony', 'Canon', 'Nikon', 'Samsung', 'Apple', 'Garmin', 'Bose', 'JBL', 'Logitech', 'Lenovo', 'Dell', 'Asus', 'Xiaomi', 'Huawei', 'Insta360', 'Fujifilm', 'Panasonic', 'Nintendo', 'Dyson', 'Makita', 'DeWalt', 'Anker', 'Sennheiser', 'Kodak', 'SanDisk']);
+
+/** Brand for a single word (or two joined words), or null. `exact` is false when one letter was forgiven. */
+export function matchBrandEx(word: string): { brand: string; exact: boolean } | null {
   const n = norm(word);
   if (n.length < 2) return null;
-  const exact = BY_NORM.get(n);
-  if (exact) return exact;
-  for (const [k, v] of BY_NORM) if (editDistanceAtMostOne(n, k)) return v;
+  const hit = BY_NORM.get(n);
+  if (hit) return { brand: hit, exact: true };
+  for (const [k, v] of BY_NORM) if (editDistanceAtMostOne(n, k)) return { brand: v, exact: false };
   return null;
+}
+
+export function matchBrand(word: string): string | null {
+  return matchBrandEx(word)?.brand ?? null;
 }
 
 /** Looks like a model designation: has a digit, or is short and in capitals (e.g. "HERO12", "A7IV", "Pro"). */

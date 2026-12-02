@@ -1,6 +1,6 @@
 // On-device models in a real browser (web build). Needs a real photo of a single object:
 //   ML_TEST_IMAGE=/path/to/photo.jpg node e2e/ml.cjs
-// Checks: opt-in switch -> name suggestion from the photo -> auto cut-out with real transparency -> "Original" restores.
+// Checks: on by default -> name suggestion from the photo -> auto cut-out with real transparency -> "Original" restores.
 const { chromium } = require('playwright');
 const fs = require('fs');
 const url = 'http://localhost:4173/';
@@ -24,8 +24,7 @@ const ok = (c, m) => { console.log(c ? 'PASS' : 'FAIL', m); if (!c) process.exit
 
   // opt in
   await page.getByText('Settings', { exact: true }).first().click(); await settle();
-  await page.getByRole('switch').first().click();
-  ok(await page.getByRole('switch').first().isChecked(), 'on-device smart features switch turns on');
+  ok(await page.getByRole('switch').first().isChecked(), 'on-device smart features are on by default');
   await page.getByText('Places', { exact: true }).first().click(); await settle();
 
   // add a photo from the library
@@ -41,8 +40,8 @@ const ok = (c, m) => { console.log(c ? 'PASS' : 'FAIL', m); if (!c) process.exit
   ok(!!suggested && suggested !== 'Untitled', 'a name was suggested on the device from the photo');
 
   await page.getByText('Save', { exact: true }).last().click();
-  await page.getByText(suggested).first().waitFor({ timeout: 20000 });
-  await page.getByText(suggested).first().click(); await settle(1500);
+  await page.getByText(suggested, { exact: true }).first().waitFor({ timeout: 20000 });
+  await page.getByText(suggested, { exact: true }).first().click(); await settle(1500);
 
   // auto cut-out arrives in the background
   const t1 = Date.now();

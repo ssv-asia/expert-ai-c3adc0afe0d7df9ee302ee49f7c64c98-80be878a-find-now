@@ -1,4 +1,4 @@
-import { looksLikeModel, matchBrand } from './brands';
+import { LOGO_BRANDS, looksLikeModel, matchBrandEx } from './brands';
 import { classifyLocal, localMlSupported } from './ml';
 import { readText, type OcrLine } from './ocr';
 
@@ -27,8 +27,14 @@ export function composeName(category: string | null, lines: OcrLine[]): { name: 
     const l = lines[li];
     const words = l.text.split(/\s+/);
     for (let i = 0; i < words.length; i++) {
-      const brand = matchBrand(words[i]) ?? (i + 1 < words.length ? matchBrand(words[i] + words[i + 1]) : null);
-      if (!brand || (brand.length < 3 && l.confidence < 60)) continue; // short names (LG, HP, 3M) are too easy to hit by accident
+      const m = matchBrandEx(words[i]) ?? (i + 1 < words.length ? matchBrandEx(words[i] + words[i + 1]) : null);
+      if (!m) continue;
+      const brand = m.brand;
+      // Trust grows with how clearly the text was read. A faint read only counts for big, distinctive logos;
+      // a forgiven letter needs a clear read; very short names (LG, HP, 3M) are too easy to hit by accident.
+      const clear = l.confidence >= (m.exact ? 60 : 80);
+      const faintLogo = m.exact && LOGO_BRANDS.has(brand) && l.confidence >= 5 && words.length <= 3;
+      if (!(clear || faintLogo) || (brand.length < 3 && l.confidence < 70)) continue;
       let rest = words.slice(i + 1).filter(looksLikeModel);
       const next = lines[li + 1];
       if (!rest.length && next && next.confidence >= MIN_LINE_CONFIDENCE) rest = next.text.split(/\s+/).filter(looksLikeModel);

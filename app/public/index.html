@@ -45,6 +45,12 @@
         }
       }
     </style>
+    <script>
+      // Offline support (see /sw.js). Off on plain http (dev servers) unless ?sw=1 is in the URL.
+      if ('serviceWorker' in navigator && (location.protocol === 'https:' || /[?&]sw=1/.test(location.search))) {
+        window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js').catch(function () {}); });
+      }
+    </script>
   </head>
 
   <body>

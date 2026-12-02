@@ -56,3 +56,8 @@ export async function readText(url: string): Promise<OcrLine[]> {
   }
   return lines;
 }
+
+/** Start the text reader in the background so it is ready when the photo is taken. */
+export function warmUpOcr() {
+  worker().catch(() => {});
+}

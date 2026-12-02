@@ -42,6 +42,15 @@ function session(file: string): Promise<any> {
   return p;
 }
 
+// One run at a time per model: onnxruntime-web cannot run the same session twice at once.
+const queues = new Map<string, Promise<unknown>>();
+function runLocked(file: string, sess: any, feeds: Record<string, unknown>): Promise<any> {
+  const prev = queues.get(file) ?? Promise.resolve();
+  const next = prev.catch(() => {}).then(() => sess.run(feeds));
+  queues.set(file, next.catch(() => {}));
+  return next;
+}
+
 const MEAN = [0.485, 0.456, 0.406];
 const STD = [0.229, 0.224, 0.225];
 
@@ -101,7 +110,7 @@ export async function classifyTopK(url: string, k = 5): Promise<Guess[]> {
   ctx.drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, size, size);
   bmp.close?.();
   const input = new ort.Tensor('float32', toNchw(ctx.getImageData(0, 0, size, size).data, size, false), [1, 3, size, size]);
-  const out = await sess.run({ [sess.inputNames[0]]: input });
+  const out = await runLocked('mobilenetv2-12-int8.onnx', sess, { [sess.inputNames[0]]: input });
   const logits = out[sess.outputNames[0]].data as Float32Array;
   let maxLogit = -Infinity;
   for (let i = 0; i < logits.length; i++) maxLogit = Math.max(maxLogit, logits[i]);
@@ -134,7 +143,7 @@ export async function findObjects(url: string, threshold = 0.3): Promise<{ blobs
   ctx.drawImage(bmp, 0, 0, S, S);
   bmp.close?.();
   const input = new ort.Tensor('float32', toNchw(ctx.getImageData(0, 0, S, S).data, S, true), [1, 3, S, S]);
-  const out = await sess.run({ [sess.inputNames[0]]: input });
+  const out = await runLocked('u2netp.onnx', sess, { [sess.inputNames[0]]: input });
   const pred = out[sess.outputNames[0]].data as Float32Array;
   let lo = Infinity, hi = -Infinity;
   for (let i = 0; i < pred.length; i++) { lo = Math.min(lo, pred[i]); hi = Math.max(hi, pred[i]); }
@@ -208,7 +217,7 @@ export async function cutoutForPhoto(photoRel: string): Promise<string | null> {
   const sctx = small.getContext('2d', { willReadFrequently: true })!;
   sctx.drawImage(photo, 0, 0, S, S);
   const input = new ort.Tensor('float32', toNchw(sctx.getImageData(0, 0, S, S).data, S, true), [1, 3, S, S]);
-  const out = await sess.run({ [sess.inputNames[0]]: input });
+  const out = await runLocked('u2netp.onnx', sess, { [sess.inputNames[0]]: input });
   const pred = out[sess.outputNames[0]].data as Float32Array; // fused saliency map, S*S
 
   let lo = Infinity;
@@ -266,3 +275,10 @@ export async function cutoutForPhoto(photoRel: string): Promise<string | null> {
 
 // Handle for the browser tests and for debugging in the console.
 if (typeof window !== 'undefined') (window as any).__ml = { findObjects, classifyTopK };
+
+/** Load the engine and both models in the background (while the camera is open) so the first photo is instant. */
+export function warmUpMl() {
+  session('mobilenetv2-12-int8.onnx').catch(() => {});
+  session('u2netp.onnx').catch(() => {});
+  labels().catch(() => {});
+}

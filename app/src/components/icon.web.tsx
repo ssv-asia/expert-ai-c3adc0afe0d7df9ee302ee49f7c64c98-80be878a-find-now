@@ -21,6 +21,7 @@ const MAP: Partial<Record<string, IonName>> = {
   scissors: 'cut-outline',
   'square.on.square': 'copy-outline',
   person: 'person-outline',
+  clock: 'time-outline',
   'checkmark.circle': 'checkmark-circle-outline',
   'photo.badge.checkmark': 'image-outline',
   xmark: 'close',

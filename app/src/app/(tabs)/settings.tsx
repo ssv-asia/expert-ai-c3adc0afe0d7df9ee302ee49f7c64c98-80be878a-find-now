@@ -7,7 +7,9 @@ import { TabScreen } from '@/components/screen';
 import { PressableScale, SectionHeader } from '@/components/ui';
 import { ThemedText } from '@/components/themed-text';
 import { Radius } from '@/constants/theme';
-import { addPerson, getMeId, listPeople, removePerson, setMeId } from '@/db/activity';
+import { addPerson, describeEvent, getMeId, listPeople, recentActivity, removePerson, setMeId } from '@/db/activity';
+import { openNode } from '@/components/node-views';
+import { timeAgo } from '@/lib/time';
 import { countNodes, wipeAll } from '@/db/nodes';
 import { useQuery } from '@/db';
 import { useTheme } from '@/hooks/use-theme';
@@ -82,6 +84,7 @@ export default function SettingsScreen() {
   const [localAi, setLocalAiState] = useState(true);
   const [personDraft, setPersonDraft] = useState('');
   const { data: people } = useQuery(() => listPeople(), []);
+  const { data: activity } = useQuery(() => recentActivity(12), []);
   const theme = useTheme();
   const addDraftPerson = useCallback(async () => {
     if (!personDraft.trim()) return;
@@ -168,6 +171,17 @@ export default function SettingsScreen() {
           Everyone you add is recorded in each item&apos;s history. Sharing one inventory live across phones needs an online service and is not switched on yet; for now, pass the backup file around.
         </ThemedText>
       </Group>
+
+      {activity && activity.length > 0 ? (
+        <>
+          <SectionHeader title="Recent activity" />
+          <Group>
+            {activity.map((e) => (
+              <Row key={e.id} icon="clock" title={e.name || 'Untitled'} subtitle={`${describeEvent(e, people ?? [])} · ${timeAgo(e.at)}`} onPress={() => openNode(e.node_id)} />
+            ))}
+          </Group>
+        </>
+      ) : null}
 
       <SectionHeader title="Backup & share" />
       <Group>

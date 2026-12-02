@@ -3,3 +3,4 @@ export type OcrLine = { text: string; confidence: number };
 export async function readText(_url: string): Promise<OcrLine[]> {
   return [];
 }
+export function warmUpOcr() {}

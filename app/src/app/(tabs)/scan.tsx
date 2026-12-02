@@ -1,3 +1,4 @@
+import '@/lib/zxing-local';
 import * as Haptics from 'expo-haptics';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useFocusEffect } from 'expo-router';
