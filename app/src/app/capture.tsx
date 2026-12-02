@@ -48,6 +48,9 @@ export default function CaptureScreen() {
   const [suggesting, setSuggesting] = useState(false);
   const [suggestNote, setSuggestNote] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  // Refs lock instantly; state alone is stale between two fast taps (double-tap saved twice).
+  const savingLock = useRef(false);
+  const shootLock = useRef(false);
   const [savedCount, setSavedCount] = useState(0);
   const parentNameRef = useRef<string | undefined>(undefined);
   const nameTouched = useRef(false);
@@ -115,7 +118,8 @@ export default function CaptureScreen() {
   }, []);
 
   const shoot = useCallback(async () => {
-    if (!camRef.current || shooting) return;
+    if (!camRef.current || shooting || shootLock.current) return;
+    shootLock.current = true;
     setShooting(true);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
     try {
@@ -124,13 +128,15 @@ export default function CaptureScreen() {
     } catch (e) {
       dialog('Camera error', e instanceof Error ? e.message : String(e));
     } finally {
+      shootLock.current = false;
       setShooting(false);
     }
   }, [shooting, onPhoto]);
 
   const save = useCallback(
     async (another: boolean) => {
-      if (!photoUri || saving) return;
+      if (!photoUri || saving || savingLock.current) return;
+      savingLock.current = true;
       setSaving(true);
       try {
         const rel = await savePhoto(photoUri);
@@ -152,6 +158,7 @@ export default function CaptureScreen() {
       } catch (e) {
         dialog('Could not save', e instanceof Error ? e.message : String(e));
       } finally {
+        savingLock.current = false;
         setSaving(false);
       }
     },

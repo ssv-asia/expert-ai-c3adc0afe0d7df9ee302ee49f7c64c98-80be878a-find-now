@@ -57,11 +57,11 @@ const ok = (c, m) => { console.log(c ? 'PASS' : 'FAIL', m); if (!c) process.exit
   await page.getByPlaceholder('Name').waitFor({ timeout: 15000 });
   await page.getByPlaceholder('Name').fill('Blue box');
   await page.screenshot({ path: OUT + '/05-review.png' });
-  await page.getByText('Save', { exact: true }).last().click();
+  await page.getByText('Save', { exact: true }).last().dblclick(); // double-tap must save only once
   await page.getByText('Blue box').first().waitFor({ timeout: 15000 });
   await page.waitForTimeout(500);
   await page.screenshot({ path: OUT + '/06-with-photo.png' });
-  ok(true, 'camera capture -> save works; tile shows');
+  ok((await page.getByText('Blue box').count()) === 1, 'camera capture saves once even on a double-tap');
 
   // go to Find tab and search
   await page.goto(url);
