@@ -4,12 +4,12 @@ import { ScrollView, Text, TextInput, View } from 'react-native';
 
 import { SymbolView } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
-import { Button, PressableScale, SectionHeader } from '@/components/ui';
+import { Button, SectionHeader } from '@/components/ui';
 import { Radius } from '@/constants/theme';
 import { countNodes } from '@/db/nodes';
 import { useTheme } from '@/hooks/use-theme';
-import { DEMO_EMAIL, DEMO_PASSWORD, type Member } from '@/lib/account-types';
-import { accountSupported, changePassword, deleteAccount, joinLibrary, leaveLibrary, listMembers, rotateInvite, signIn, signInDemo, signOut, signUp, syncNow } from '@/lib/account';
+import { DEMO_CODE, DEMO_EMAIL, type Member } from '@/lib/account-types';
+import { accountSupported, deleteAccount, finishSignIn, joinLibrary, leaveLibrary, listMembers, rotateInvite, signInDemo, signOut, startSignIn, syncNow } from '@/lib/account';
 import { useAccount } from '@/lib/account-hook';
 import { dialog } from '@/lib/dialog';
 import { timeAgo } from '@/lib/time';
@@ -56,23 +56,48 @@ export default function AccountScreen() {
 function SignedOut() {
   const theme = useTheme();
   const acct = useAccount();
-  const [mode, setMode] = useState<'create' | 'signin'>('create');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
+  const [nonce, setNonce] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [resendAt, setResendAt] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
 
-  const submit = async () => {
+  useEffect(() => {
+    if (!nonce) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [nonce]);
+
+  const sendCode = async () => {
     if (busy) return;
     setError(null);
-    if (!email.trim() || !password) return setError('Enter your email and password.');
-    if (mode === 'create' && password.length < 8) return setError('Use a password of at least 8 characters.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())) return setError('Enter a valid email address.');
     setBusy(true);
     try {
-      if (mode === 'create') await signUp(name.trim(), email.trim(), password);
-      else await signIn(email.trim(), password);
-      router.back();
+      const r = await startSignIn(email.trim(), name.trim());
+      setNonce(r.nonce);
+      setCode('');
+      setResendAt(Date.now() + 30000);
+      setNow(Date.now());
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const verify = async (value = code) => {
+    if (busy || !nonce) return;
+    setError(null);
+    if (!/^[0-9]{6}$/.test(value.replace(/\s/g, ''))) return setError('Enter the six-digit code from the email.');
+    setBusy(true);
+    try {
+      await finishSignIn(nonce, value.replace(/\s/g, ''));
+      router.dismissAll?.();
+      router.navigate('/');
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -99,35 +124,42 @@ function SignedOut() {
     else go();
   };
 
+  const wait = Math.max(0, Math.ceil((resendAt - now) / 1000));
+
   return (
     <>
       <View style={{ paddingHorizontal: 16, gap: 8 }}>
         <ThemedText style={{ fontFamily: 'var(--font-serif)' as any, fontSize: 34, lineHeight: 40 }} accessibilityRole="header">
-          {mode === 'create' ? 'Keep it safe and share it' : 'Welcome back'}
+          {nonce ? 'Check your email' : 'Keep it safe and share it'}
         </ThemedText>
         <ThemedText themeColor="textSecondary">
-          Optional. An account backs your library up online, keeps your phones and computers in step, and lets you share a library with family. Everything also works without one.
+          {nonce
+            ? `We sent a six-digit code to ${email.trim()}. It works for ten minutes.`
+            : 'Optional. An account backs your library up online, keeps your phones and computers in step, and lets you share a library with family. Everything also works without one.'}
         </ThemedText>
       </View>
       <Card>
-        <View style={{ flexDirection: 'row', backgroundColor: theme.backgroundSelected, borderRadius: 12, padding: 3 }}>
-          {(['create', 'signin'] as const).map((m) => (
-            <PressableScale key={m} onPress={() => { setMode(m); setError(null); }} scaleTo={0.98} accessibilityRole="tab" accessibilityState={{ selected: mode === m }} style={{ flex: 1, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: mode === m ? theme.background : 'transparent' }}>
-              <Text style={{ color: theme.text, fontWeight: '600' }}>{m === 'create' ? 'Create account' : 'Sign in'}</Text>
-            </PressableScale>
-          ))}
-        </View>
-        {mode === 'create' ? <Field label="Your name" value={name} onChangeText={setName} placeholder="Shown next to what you check" autoCapitalize="words" autoComplete="name" /> : null}
-        <Field label="Email" value={email} onChangeText={setEmail} keyboardType="email-address" autoComplete="email" placeholder="you@example.com" />
-        <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry autoComplete={mode === 'create' ? 'new-password' : 'current-password'} placeholder={mode === 'create' ? 'At least 8 characters' : 'Your password'} onSubmitEditing={submit} />
+        {!nonce ? (
+          <>
+            <Field label="Email" value={email} onChangeText={setEmail} keyboardType="email-address" autoComplete="email" placeholder="you@example.com" onSubmitEditing={sendCode} />
+            <Field label="Your name (for a new account)" value={name} onChangeText={setName} placeholder="Shown next to what you check" autoCapitalize="words" autoComplete="name" onSubmitEditing={sendCode} />
+          </>
+        ) : (
+          <Field label="Six-digit code" value={code} onChangeText={(t) => { const v = t.replace(/[^0-9]/g, '').slice(0, 6); setCode(v); if (v.length === 6) verify(v); }} keyboardType="number-pad" autoComplete="one-time-code" placeholder="123456" maxLength={6} autoFocus onSubmitEditing={() => verify()} style={{ letterSpacing: 8, fontSize: 24, textAlign: 'center' }} />
+        )}
         {error ? <ThemedText style={{ color: theme.danger }} accessibilityRole="alert">{error}</ThemedText> : null}
         {acct.error && !error ? <ThemedText style={{ color: theme.danger }}>{acct.error}</ThemedText> : null}
-        <Button title={busy ? 'One moment…' : mode === 'create' ? 'Create account' : 'Sign in'} onPress={submit} disabled={busy} />
-        <ThemedText type="small" themeColor="textSecondary">
-          {mode === 'create'
-            ? 'What is on this device is uploaded to your new account. We never send email, so a lost password cannot be reset: keep a backup (Settings → Back up everything).'
-            : 'Your library on this device is merged with the one in your account.'}
-        </ThemedText>
+        <Button title={busy ? 'One moment…' : nonce ? 'Continue' : 'Email me a code'} onPress={() => (nonce ? verify() : sendCode())} disabled={busy} />
+        {nonce ? (
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Button title={wait > 0 ? `Send again in ${wait}s` : 'Send a new code'} kind="secondary" disabled={busy || wait > 0} onPress={sendCode} style={{ flex: 1 }} />
+            <Button title="Different email" kind="secondary" onPress={() => { setNonce(null); setError(null); }} style={{ flex: 1 }} />
+          </View>
+        ) : (
+          <ThemedText type="small" themeColor="textSecondary">
+            No password to remember. If you already use Expert AI, use the same email and you are in. New here? The same step creates your account (and Expert AI membership). What is on this device is uploaded to the account.
+          </ThemedText>
+        )}
       </Card>
 
       <SectionHeader title="Just looking?" />
@@ -137,7 +169,7 @@ function SignedOut() {
         </ThemedText>
         <Button title="Open the demo library" kind="secondary" icon="sparkles" onPress={demo} disabled={busy} />
         <ThemedText type="small" themeColor="textSecondary">
-          Or sign in by hand with {DEMO_EMAIL} and the password {DEMO_PASSWORD}.
+          Or enter {DEMO_EMAIL} above and the code {DEMO_CODE}.
         </ThemedText>
       </Card>
     </>
@@ -152,8 +184,6 @@ function SignedIn() {
   const [members, setMembers] = useState<Member[]>([]);
   const [code, setCode] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
-  const [pw, setPw] = useState({ current: '', next: '' });
-  const [pwOpen, setPwOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -238,18 +268,6 @@ function SignedIn() {
             {lib?.role === 'member' ? <Button title="Leave this library" kind="danger" onPress={() => dialog('Leave this library?', 'Its items are removed from this device.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Leave', style: 'destructive', onPress: () => run(leaveLibrary) }])} /> : null}
           </Card>
 
-          <SectionHeader title="Security" />
-          <Card>
-            {pwOpen ? (
-              <>
-                <Field label="Current password" value={pw.current} onChangeText={(t) => setPw({ ...pw, current: t })} secureTextEntry autoComplete="current-password" />
-                <Field label="New password" value={pw.next} onChangeText={(t) => setPw({ ...pw, next: t })} secureTextEntry autoComplete="new-password" placeholder="At least 8 characters" />
-                <Button title="Change password" disabled={busy} onPress={() => run(async () => { await changePassword(pw.current, pw.next); setPw({ current: '', next: '' }); setPwOpen(false); }, 'Password changed. Other devices stay signed in until their session ends.')} />
-              </>
-            ) : (
-              <Button title="Change password" kind="secondary" onPress={() => setPwOpen(true)} />
-            )}
-          </Card>
         </>
       )}
 

@@ -30,6 +30,8 @@ console.log('r2', BUCKET);
 
 const schema = readFileSync(new URL('./schema.sql', import.meta.url), 'utf8');
 await cf('POST', `/accounts/${A}/d1/database/${db.uuid}/query`, { sql: schema });
+// Older databases predate the per-library byte counter.
+await cf('POST', `/accounts/${A}/d1/database/${db.uuid}/query`, { sql: 'ALTER TABLE libraries ADD COLUMN bytes INTEGER NOT NULL DEFAULT 0' }).catch((e) => { if (!/duplicate column/i.test(e.message)) throw e; });
 console.log('schema applied');
 
 let seedKey = process.env.SEED_KEY;
@@ -45,6 +47,8 @@ form.append('metadata', JSON.stringify({
     { type: 'd1', name: 'DB', id: db.uuid },
     { type: 'r2_bucket', name: 'PHOTOS', bucket_name: BUCKET },
     { type: 'secret_text', name: 'SEED_KEY', text: seedKey },
+    // Where members sign in: Ghost's own public email-code endpoints (the Expert AI membership site).
+    { type: 'plain_text', name: 'GHOST_URL', text: process.env.GHOST_URL || 'https://ssv.asia' },
   ],
   keep_bindings: [],
 }));

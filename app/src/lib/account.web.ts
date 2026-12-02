@@ -19,7 +19,6 @@ const DEFAULT_API = 'https://findapi.ssv.asia';
 const LOCAL_API = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 const KEY_ACCOUNT = 'findnow.account';
 const KEY_API = 'findnow.api';
-const KDF_ROUNDS = 310000;
 
 // ---------- small storage / state helpers ----------
 const ls = {
@@ -95,17 +94,6 @@ async function api<T = any>(method: string, path: string, body?: unknown, opts: 
   }
 }
 
-/** Stretch the password in the browser so the server only ever sees a derived key, never the password itself. */
-export async function deriveKey(email: string, password: string): Promise<string> {
-  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
-  const bits = await crypto.subtle.deriveBits(
-    { name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode(`findnow:${email.trim().toLowerCase()}`), iterations: KDF_ROUNDS },
-    base,
-    256,
-  );
-  return [...new Uint8Array(bits)].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
-
 async function expireSession() {
   stored = null;
   persist();
@@ -155,7 +143,7 @@ const blankSt = (key: string): St => ({ key, hash: null, v: 0, photo_uri: null, 
 const newRev = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 
 type Upload = (nodeId: string, uri: string, kind: 'photo' | 'cutout', rev: string) => Promise<void>;
-type Pending = { rec: Rec; st: St | null; ev?: string };
+type Pending = { rec: Rec; st: St | null; ev?: string; stale?: { nodeId: string; rev: string; kind: 'photo' | 'cutout' }[] };
 
 /** Work out what changed on this device. `upload` sends one photo file; it is only called for new photos. */
 async function buildPushSet(upload: Upload, onNote?: (n: string) => void): Promise<Pending[]> {
@@ -182,7 +170,9 @@ async function buildPushSet(upload: Upload, onNote?: (n: string) => void): Promi
     seen.add(key);
     const s = st.get(key) ?? blankSt(key);
     let { photo_rev, cutout_rev } = s;
+    const stale: NonNullable<Pending['stale']> = [];
     if ((n.photo_uri ?? null) !== (s.photo_uri ?? null)) {
+      if (s.photo_rev) stale.push({ nodeId: n.id, rev: s.photo_rev, kind: 'photo' });
       if (n.photo_uri) {
         photo_rev = newRev();
         onNote?.(`Uploading photos ${++photoCount}/${totalPhotos}`);
@@ -190,6 +180,7 @@ async function buildPushSet(upload: Upload, onNote?: (n: string) => void): Promi
       } else photo_rev = null;
     }
     if ((n.cutout_uri ?? null) !== (s.cutout_uri ?? null)) {
+      if (s.cutout_rev) stale.push({ nodeId: n.id, rev: s.cutout_rev, kind: 'cutout' });
       if (n.cutout_uri) {
         cutout_rev = newRev();
         await upload(n.id, n.cutout_uri, 'cutout', cutout_rev);
@@ -197,7 +188,7 @@ async function buildPushSet(upload: Upload, onNote?: (n: string) => void): Promi
     }
     const data = canonNode({ ...n, tags: tags.get(n.id), fields: vals.get(n.id), photo_rev, cutout_rev });
     const hash = h(data);
-    if (hash !== s.hash) out.push({ rec: { key, v: now, data }, st: { key, hash, v: now, photo_uri: n.photo_uri ?? null, cutout_uri: n.cutout_uri ?? null, photo_rev, cutout_rev } });
+    if (hash !== s.hash) out.push({ rec: { key, v: now, data }, st: { key, hash, v: now, photo_uri: n.photo_uri ?? null, cutout_uri: n.cutout_uri ?? null, photo_rev, cutout_rev }, stale });
   }
   for (const p of await db.getAllAsync<any>('SELECT * FROM people')) {
     const key = 'p:' + p.id; seen.add(key);
@@ -244,10 +235,12 @@ let seedKey: string | null = null;
 
 async function push(libId: string): Promise<number> {
   const items = await buildPushSet((id, uri, kind, rev) => uploadPhoto(libId, id, uri, kind, rev), (n) => setState({ note: n }));
-  for (let i = 0; i < items.length; i += 200) {
-    const chunk = items.slice(i, i + 200);
+  for (let i = 0; i < items.length; i += 100) {
+    const chunk = items.slice(i, i + 100);
     await api('POST', `/lib/${libId}/push`, { records: chunk.map((c) => c.rec) }, { seed: seedKey ?? undefined });
     await commitPending(chunk);
+    // A replaced photo is dead weight on the server (and counts against the free storage), so remove it.
+    for (const c of chunk) for (const o of c.stale ?? []) await api('DELETE', `/lib/${libId}/photo/${o.nodeId}/${o.rev}/${o.kind}`).catch(() => {});
   }
   return items.length;
 }
@@ -413,7 +406,8 @@ export function startAutoSync() {
     timer = setTimeout(() => { syncNow(); }, 1500);
   });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncNow(); });
-  setInterval(() => { if (document.visibilityState === 'visible') syncNow(); }, 45000);
+  // Light polling (one cheap request) keeps free hosting limits far away; edits and focus sync right away anyway.
+  setInterval(() => { if (document.visibilityState === 'visible' && navigator.onLine) syncNow(); }, 5 * 60 * 1000);
   syncNow();
 }
 
@@ -441,27 +435,25 @@ async function firstSync(name: string) {
   await syncNow();
 }
 
-export async function signUp(name: string, email: string, password: string) {
-  if (password.length < 8) throw new Error('Use a password of at least 8 characters.');
-  const key = await deriveKey(email, password);
-  const res = await api('POST', '/auth/signup', { name, email, key }, { token: null });
-  await adopt(res, res.libraries[0]?.id ?? null);
-  await firstSync(res.user.name);
+/** Step 1: email a six-digit code (Ghost, the Expert AI membership site, sends it). Existing members just sign in. */
+export async function startSignIn(email: string, name = ''): Promise<{ nonce: string; email: string }> {
+  const r = await api<{ nonce: string; email: string }>('POST', '/auth/start', { email, name }, { token: null });
+  return { nonce: r.nonce, email: r.email };
 }
 
-export async function signIn(email: string, password: string) {
-  const key = await deriveKey(email, password);
-  const res = await api('POST', '/auth/login', { email, key }, { token: null });
-  if (res.user.demo) throw new Error('Use the demo button to open the demo library.');
-  const lib = (res.libraries as LibraryInfo[]).find((l) => l.role === 'owner') ?? res.libraries[0];
+/** Step 2: check the code, then bring this device and the account together. */
+export async function finishSignIn(nonce: string, code: string) {
+  const res = await api<{ token: string; user: AccountUser; libraries: LibraryInfo[] }>('POST', '/auth/verify', { nonce, code }, { token: null });
+  if (res.user.demo) {
+    await openDemoSession(res);
+    return;
+  }
+  const lib = res.libraries.find((l) => l.role === 'owner') ?? res.libraries[0];
   await adopt(res, lib?.id ?? null);
   await firstSync(res.user.name);
 }
 
-/** Replace what is on this device with the read-only demo library. */
-export async function signInDemo() {
-  const key = await deriveKey('demo@ssv.asia', 'finddemo');
-  const res = await api('POST', '/auth/login', { email: 'demo@ssv.asia', key }, { token: null });
+async function openDemoSession(res: { token: string; user: AccountUser; libraries: LibraryInfo[] }) {
   await wipeAll();
   setMeId(null);
   await clearSyncMemory();
@@ -470,6 +462,12 @@ export async function signInDemo() {
   if (state.error) throw new Error(state.error);
   const people = await listPeople();
   if (people[0]) setMeId(people[0].id);
+}
+
+/** One tap into the read-only demo library (replaces what is on this device until you leave it). */
+export async function signInDemo() {
+  const res = await api<{ token: string; user: AccountUser; libraries: LibraryInfo[] }>('POST', '/auth/demo', undefined, { token: null });
+  await openDemoSession(res);
 }
 
 export async function signOut(opts: { wipe?: boolean } = {}) {
@@ -488,12 +486,6 @@ export async function deleteAccount() {
   persist();
   setState({ ...SIGNED_OUT });
   await clearSyncMemory();
-}
-
-export async function changePassword(current: string, next: string) {
-  if (!state.user) throw new Error('Sign in first.');
-  if (next.length < 8) throw new Error('Use a password of at least 8 characters.');
-  await api('POST', '/auth/password', { current: await deriveKey(state.user.email, current), next: await deriveKey(state.user.email, next) });
 }
 
 async function refreshMe() {
@@ -540,6 +532,10 @@ if (typeof window !== 'undefined') {
     nodes: () => getAllNodes(),
     rename: (id: string, name: string) => updateNode(id, { name }),
     remove: (id: string) => deleteNode(id),
+    replacePhoto: async (id: string) => {
+      const rel = await saveBlobPhoto(new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xd9])], { type: 'image/jpeg' }), 'jpg');
+      await updateNode(id, { photo_uri: rel });
+    },
     /** Everything this device has, as the records and photo files a library would hold (used to seed the demo). */
     async export() {
       const photos: { nodeId: string; rev: string; kind: string; b64: string }[] = [];

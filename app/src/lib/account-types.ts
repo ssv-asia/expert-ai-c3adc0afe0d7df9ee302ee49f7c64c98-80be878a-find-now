@@ -16,4 +16,4 @@ export type AccountState = {
 export const SIGNED_OUT: AccountState = { user: null, libraries: [], libraryId: null, syncing: false, note: null, lastSyncAt: null, error: null };
 
 export const DEMO_EMAIL = 'demo@ssv.asia';
-export const DEMO_PASSWORD = 'finddemo';
+export const DEMO_CODE = '000000';
