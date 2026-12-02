@@ -23,8 +23,11 @@ import { createNode, getNode } from '@/db/nodes';
 import { NODE_KINDS, KIND_LABEL, defaultChildKind, type NodeKind } from '@/db/types';
 import { useTheme } from '@/hooks/use-theme';
 import { savePhoto } from '@/lib/photos';
-import { getAutoSuggest, getApiKey } from '@/lib/settings';
-import { suggestName, SuggestUnavailable } from '@/lib/suggest';
+import { autoCutout } from '@/lib/cutout-job';
+import { localMlSupported } from '@/lib/ml';
+import { getLocalAi } from '@/lib/settings';
+import { analyzePhoto, splitIntoItems } from '@/lib/analyze';
+import type { Blob2 } from '@/lib/ml';
 import { dialog } from '@/lib/dialog';
 
 type Params = { parentId?: string; parentKind?: string; mode?: 'camera' | 'library' };
@@ -48,9 +51,17 @@ export default function CaptureScreen() {
   const [suggesting, setSuggesting] = useState(false);
   const [suggestNote, setSuggestNote] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  // Refs lock instantly; state alone is stale between two fast taps (double-tap saved twice).
+  const savingLock = useRef(false);
+  const shootLock = useRef(false);
   const [savedCount, setSavedCount] = useState(0);
   const parentNameRef = useRef<string | undefined>(undefined);
   const nameTouched = useRef(false);
+  const kindTouched = useRef(false);
+  const parentKindRef = useRef<NodeKind | null>(parentKind);
+  const [objects, setObjects] = useState<Blob2[]>([]);
+  const [kindNote, setKindNote] = useState<string | null>(null);
+  const [splitting, setSplitting] = useState<string | null>(null);
   const runId = useRef(0);
 
   useEffect(() => {
@@ -66,29 +77,38 @@ export default function CaptureScreen() {
     setSuggestNote(null);
     setSuggesting(false);
     nameTouched.current = false;
-  }, []);
+    kindTouched.current = false;
+    setObjects([]);
+    setKindNote(null);
+    setKind(defaultChildKind(parentKind));
+  }, [parentKind]);
 
   const startSuggest = useCallback(async (uri: string) => {
     const mine = ++runId.current;
-    const [auto, key] = await Promise.all([getAutoSuggest(), getApiKey()]);
-    if (!auto || !key) {
-      setSuggestNote(key ? null : 'Add an API key in Settings for automatic names.');
+    if (!localMlSupported) return;
+    if (!(await getLocalAi())) {
+      setSuggestNote('Turn on smart names in Settings for automatic names.');
       return;
     }
     setSuggesting(true);
     setSuggestNote(null);
+    setObjects([]);
     try {
-      const s = await suggestName(uri, { parentName: parentNameRef.current, kind });
+      const a = await analyzePhoto(uri, parentKindRef.current);
       if (mine !== runId.current) return;
-      if (s.name && !nameTouched.current) setName(s.name);
-      if (s.tags.length) setTags(s.tags);
-    } catch (e) {
+      if (a.name && !nameTouched.current) setName(a.name);
+      if (!kindTouched.current) setKind(a.kind);
+      setKindNote(a.kindSource === 'detected' ? `Looks like ${KIND_LABEL[a.kind].toLowerCase()}` : null);
+      if (a.tags.length) setTags(a.tags);
+      setObjects(a.objects);
+      if (!a.name) setSuggestNote('Not sure what this is. Type a name instead.');
+    } catch {
       if (mine !== runId.current) return;
-      setSuggestNote(e instanceof SuggestUnavailable ? e.message : 'Could not suggest a name. Type one instead.');
+      setSuggestNote('Could not suggest a name. Type one instead.');
     } finally {
       if (mine === runId.current) setSuggesting(false);
     }
-  }, [kind]);
+  }, []);
 
   const onPhoto = useCallback(
     (uri: string) => {
@@ -115,7 +135,8 @@ export default function CaptureScreen() {
   }, []);
 
   const shoot = useCallback(async () => {
-    if (!camRef.current || shooting) return;
+    if (!camRef.current || shooting || shootLock.current) return;
+    shootLock.current = true;
     setShooting(true);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
     try {
@@ -124,17 +145,19 @@ export default function CaptureScreen() {
     } catch (e) {
       dialog('Camera error', e instanceof Error ? e.message : String(e));
     } finally {
+      shootLock.current = false;
       setShooting(false);
     }
   }, [shooting, onPhoto]);
 
   const save = useCallback(
     async (another: boolean) => {
-      if (!photoUri || saving) return;
+      if (!photoUri || saving || savingLock.current) return;
+      savingLock.current = true;
       setSaving(true);
       try {
         const rel = await savePhoto(photoUri);
-        await createNode({
+        const created = await createNode({
           parent_id: parentId,
           kind,
           name: name.trim() || 'Untitled',
@@ -142,6 +165,7 @@ export default function CaptureScreen() {
           qty: kind === 'item' ? qty : 1,
           tags,
         });
+        autoCutout(created.id, rel); // background; never blocks saving
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
         if (another) {
           setSavedCount((c) => c + 1);
@@ -152,6 +176,7 @@ export default function CaptureScreen() {
       } catch (e) {
         dialog('Could not save', e instanceof Error ? e.message : String(e));
       } finally {
+        savingLock.current = false;
         setSaving(false);
       }
     },
@@ -216,9 +241,37 @@ export default function CaptureScreen() {
 
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {NODE_KINDS.map((k) => (
-                <Chip key={k} label={KIND_LABEL[k]} selected={kind === k} onPress={() => setKind(k)} />
+                <Chip key={k} label={KIND_LABEL[k]} selected={kind === k} onPress={() => { kindTouched.current = true; setKindNote(null); setKind(k); }} />
               ))}
             </View>
+
+            {kindNote ? <ThemedText themeColor="textSecondary" type="small">{kindNote}. Tap another type to change it.</ThemedText> : null}
+
+            {objects.length >= 2 ? (
+              <View style={{ gap: 8, padding: 14, borderRadius: 16, backgroundColor: theme.backgroundElement }}>
+                <ThemedText type="smallBold">{objects.length} separate things spotted</ThemedText>
+                <ThemedText themeColor="textSecondary" type="small">Make one item for each, with its own name and cut-out.</ThemedText>
+                <Button
+                  title={splitting ?? `Split into ${objects.length} items`}
+                  icon="square.on.square"
+                  disabled={!!splitting || saving}
+                  onPress={async () => {
+                    if (!photoUri || splitting) return;
+                    setSplitting('Working…');
+                    try {
+                      const n = await splitIntoItems(photoUri, objects, parentId, (d, t) => setSplitting(`Naming ${d} of ${t}…`));
+                      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+                      setSplitting(null);
+                      setSavedCount((c) => c + n);
+                      router.back();
+                    } catch (e) {
+                      setSplitting(null);
+                      dialog('Could not split', e instanceof Error ? e.message : String(e));
+                    }
+                  }}
+                />
+              </View>
+            ) : null}
 
             {kind === 'item' ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>

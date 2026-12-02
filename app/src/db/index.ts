@@ -46,6 +46,48 @@ const MIGRATIONS: string[] = [
   `,
   // v2: short box codes (A05) shown like BoxRay
   `ALTER TABLE nodes ADD COLUMN code TEXT;`,
+  // v3: typed custom fields, defined once per top-level place
+  `
+  CREATE TABLE IF NOT EXISTS field_defs (
+    id TEXT PRIMARY KEY NOT NULL,
+    root_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    type TEXT NOT NULL,
+    sort INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE INDEX IF NOT EXISTS idx_field_defs_root ON field_defs(root_id);
+  CREATE TABLE IF NOT EXISTS field_values (
+    node_id TEXT NOT NULL,
+    field_id TEXT NOT NULL,
+    value TEXT,
+    PRIMARY KEY (node_id, field_id)
+  );
+  CREATE INDEX IF NOT EXISTS idx_field_values_field ON field_values(field_id);
+  `,
+  // v4: tracking. Status, "last seen", expiry, people and an activity log (the groundwork for sharing)
+  `
+  ALTER TABLE nodes ADD COLUMN status TEXT NOT NULL DEFAULT 'active';
+  ALTER TABLE nodes ADD COLUMN last_seen_at INTEGER;
+  ALTER TABLE nodes ADD COLUMN last_seen_by TEXT;
+  ALTER TABLE nodes ADD COLUMN expires_at INTEGER;
+  UPDATE nodes SET last_seen_at = updated_at WHERE last_seen_at IS NULL;
+  CREATE TABLE IF NOT EXISTS people (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL,
+    color TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS events (
+    id TEXT PRIMARY KEY NOT NULL,
+    node_id TEXT NOT NULL,
+    type TEXT NOT NULL,
+    person_id TEXT,
+    at INTEGER NOT NULL,
+    detail TEXT
+  );
+  CREATE INDEX IF NOT EXISTS idx_events_node ON events(node_id, at);
+  CREATE INDEX IF NOT EXISTS idx_events_at ON events(at);
+  `,
 ];
 
 async function migrate(db: Db) {
@@ -64,6 +106,12 @@ async function migrate(db: Db) {
 const listeners = new Set<() => void>();
 export function notifyDataChanged() {
   listeners.forEach((l) => l());
+}
+export function subscribeData(fn: () => void): () => void {
+  listeners.add(fn);
+  return () => {
+    listeners.delete(fn);
+  };
 }
 
 /**

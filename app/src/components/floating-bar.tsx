@@ -22,6 +22,7 @@ export function FloatingBar({
   placeholder = 'Search',
   bottom = 16,
   safeBottom = false,
+  hideSearch = false,
 }: {
   parentId: string | null;
   parentKind: NodeKind | null;
@@ -29,6 +30,7 @@ export function FloatingBar({
   placeholder?: string;
   bottom?: number;
   safeBottom?: boolean;
+  hideSearch?: boolean;
 }) {
   const theme = useTheme();
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
@@ -36,7 +38,7 @@ export function FloatingBar({
   const offset = bottom + (safeBottom ? insets.bottom : 0);
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { bottom: offset }]}>
-      <PressableScale
+      {hideSearch ? <View style={{ flex: 1 }} pointerEvents="none" /> : <PressableScale
         onPress={() => router.push({ pathname: '/search', params: scopeId ? { scopeId } : {} })}
         accessibilityLabel="Search"
         accessibilityRole="search"
@@ -49,7 +51,7 @@ export function FloatingBar({
           <SymbolView name="magnifyingglass" size={18} tintColor={theme.textSecondary} />
           <Text style={{ color: theme.textSecondary, fontSize: 17 }}>{placeholder}</Text>
         </BlurView>
-      </PressableScale>
+      </PressableScale>}
       <PressableScale
         onPress={() => showAddMenu(parentId, parentKind)}
         accessibilityLabel="Add"

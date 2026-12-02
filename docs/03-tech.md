@@ -86,3 +86,15 @@ Photos of homes are sensitive. Local-first by default; any upload (recognition, 
 - Box codes: migration v2 adds `nodes.code`. Containers get `A01`, `A02` ... where the letter is the position of their top-level place and the number is the next free one. Existing boxes are back-filled at start-up. Codes are searchable and shown on tiles and detail pages. Codes do not change when a box is moved.
 - Tabs reduced to Places / Scan / Settings.
 - Verified in Chromium (`app/e2e/web-smoke.cjs`, 10 checks, 0 console errors) and an iOS bundle export. Not verified on a real device: how the floating bar sits above the iOS 26 glass tab bar.
+
+## Where things stand now (supersedes the earlier "Recognition" and "Background removal" recommendations)
+- **No keys, no accounts, no backend.** Everything runs in the browser/device. Hosting is GitHub Pages at find.ssv.asia; Cloudflare only does DNS. The old Anthropic-key path was removed.
+- **Naming a photo** (`lib/suggest.ts`, `lib/analyze.ts`): MobileNetV2 (int8) gives a generic category; Tesseract.js (self-hosted in `public/ocr`) reads printed text; `lib/brands.ts` is a small brand dictionary. `composeName` joins them, e.g. logo "DJI" + "OSMO ACTION 4" -> "DJI OSMO Action 4". Limits: only brands in the dictionary, only text that is legible, categories are the 1000 ImageNet classes. It cannot name an unmarked product.
+- **Kind detection** (`analyzePhoto`): the model's top labels are matched against room / furniture / container word lists, else mask coverage, else the parent's default. It is a heuristic; the type chips stay one tap away.
+- **Several objects in one photo:** the cut-out model's mask is grouped into blobs (`findObjects`); 2 or more offer "Split into N items" (crop, name, cut-out each).
+- **Cut-outs:** U2-Net small via onnxruntime-web (WASM, single thread). Opt-out in Settings; models download on first use (~25 MB total) and are cached.
+- **Tracking** (migration v4): `nodes.status|last_seen_at|last_seen_by|expires_at`, `people`, `events` (created / seen / moved / status / expiry). UI: Tracking section on every item, People in Settings, Expiring chip and sorts on the home screen. This is local only; live sharing between phones needs a hosted backend that does not exist yet.
+- **Home** (`(tabs)/index.tsx`): the whole inventory is held in memory (`lib/inventory.ts`) so search, filters and sorts answer on the keystroke. Results are an indented outline of where each match lives.
+- **Demo library** (`lib/demo.web.ts`, assets in `public/demo`, generated illustrations): Settings -> "Load the demo library", or open `/?demo=1` on an empty library.
+- **Fonts:** Inter (variable) and Instrument Serif, bundled in `public/fonts`, no CDN.
+- The page template is `public/index.html`; `src/app/+html.tsx` is ignored in single-output mode.

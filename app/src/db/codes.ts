@@ -9,7 +9,7 @@ export function formatCode(prefix: string, n: number): string {
   return `${prefix}${String(n).padStart(2, '0')}`;
 }
 
-async function rootOf(db: Db, id: string): Promise<string | null> {
+export async function rootOf(db: Db, id: string): Promise<string | null> {
   const row = await db.getFirstAsync<{ id: string }>(
     `WITH RECURSIVE up(id, parent_id, depth) AS (
        SELECT id, parent_id, 0 FROM nodes WHERE id = ?

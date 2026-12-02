@@ -7,6 +7,9 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Colors } from '@/constants/theme';
 import { getDb } from '@/db';
 import { DialogHost } from '@/lib/dialog';
+import { countNodes } from '@/db/nodes';
+import { maybeLoadDemoFromUrl } from '@/lib/demo';
+import { requestPersistentStorage } from '@/lib/settings';
 
 export default function RootLayout() {
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
@@ -15,7 +18,11 @@ export default function RootLayout() {
 
   useEffect(() => {
     getDb()
-      .then(() => setReady(true))
+      .then(() => maybeLoadDemoFromUrl(async () => (await countNodes()) === 0))
+      .then(() => {
+        setReady(true);
+        requestPersistentStorage();
+      })
       .catch((e) => {
         console.error('DB init failed', e);
         setReady(true);
@@ -55,6 +62,7 @@ export default function RootLayout() {
           <Stack.Screen name="search" options={{ title: 'Search', headerShown: false, animation: 'fade' }} />
           <Stack.Screen name="capture" options={{ headerShown: false, presentation: 'fullScreenModal' }} />
           <Stack.Screen name="edit" options={{ presentation: 'modal', title: 'Edit' }} />
+          <Stack.Screen name="fields" options={{ presentation: 'modal', title: 'Fields' }} />
           <Stack.Screen name="move" options={{ presentation: 'modal', title: 'Move to…' }} />
           <Stack.Screen name="label" options={{ presentation: 'modal', title: 'QR Label' }} />
         </Stack>

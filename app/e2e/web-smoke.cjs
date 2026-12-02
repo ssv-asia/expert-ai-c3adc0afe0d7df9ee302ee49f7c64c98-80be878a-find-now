@@ -19,7 +19,7 @@ const ok = (c, m) => { console.log(c ? 'PASS' : 'FAIL', m); if (!c) process.exit
   page.on('pageerror', (e) => errors.push('PAGEERROR ' + e.message));
 
   await page.goto(url);
-  await page.getByText('Start with a room').waitFor({ timeout: 30000 });
+  await page.getByText('Take a photo to begin').waitFor({ timeout: 30000 });
   await page.screenshot({ path: OUT + '/01-empty.png' });
   ok(true, 'app boots, DB opens, empty state shows');
 
@@ -56,16 +56,17 @@ const ok = (c, m) => { console.log(c ? 'PASS' : 'FAIL', m); if (!c) process.exit
   await page.getByLabel('Take photo').click();
   await page.getByPlaceholder('Name').waitFor({ timeout: 15000 });
   await page.getByPlaceholder('Name').fill('Blue box');
+  await page.getByText('Box / Container', { exact: true }).click(); // the photo analysis may pick another type; one tap sets it
   await page.screenshot({ path: OUT + '/05-review.png' });
-  await page.getByText('Save', { exact: true }).last().click();
+  await page.getByText('Save', { exact: true }).last().dblclick(); // double-tap must save only once
   await page.getByText('Blue box').first().waitFor({ timeout: 15000 });
   await page.waitForTimeout(500);
   await page.screenshot({ path: OUT + '/06-with-photo.png' });
-  ok(true, 'camera capture -> save works; tile shows');
+  ok((await page.getByText('Blue box').count()) === 1, 'camera capture saves once even on a double-tap');
 
   // go to Find tab and search
   await page.goto(url);
-  await page.getByText('PLACES').first().waitFor();
+  await page.getByText('Find Now', { exact: true }).first().waitFor();
   const persisted = await page.getByText('Bedroom').first().waitFor({ timeout: 10000 }).then(() => true, () => false);
   ok(persisted, 'data persisted across reload (IndexedDB)');
 

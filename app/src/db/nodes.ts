@@ -2,13 +2,15 @@ import * as Crypto from 'expo-crypto';
 
 import { deletePhotoFile } from '@/lib/photos';
 
+import { getMeId, logEvent } from './activity';
 import { assignCodeWith } from './codes';
 import { getDb, notifyDataChanged } from './index';
 import type { NodeInput, NodeRow, NodeWithCount } from './types';
 
 const LIVE = 'deleted_at IS NULL';
 
-export type ChildSort = 'manual' | 'name' | 'recent';
+/** 'manual' | 'name' | 'recent' | `field:<id>:n` (numeric) | `field:<id>:t` (text or date). */
+export type ChildSort = string;
 
 export async function listChildren(
   parentId: string | null,
@@ -21,12 +23,16 @@ export async function listChildren(
     conds.push('EXISTS (SELECT 1 FROM tags t WHERE t.node_id = n.id AND t.tag = ?)');
     args.push(opts.tag);
   }
-  const order =
-    opts.sort === 'name'
-      ? 'LOWER(n.name) ASC'
-      : opts.sort === 'recent'
-        ? 'n.updated_at DESC'
-        : 'n.sort ASC, n.created_at ASC';
+  let order = 'n.sort ASC, n.created_at ASC';
+  if (opts.sort === 'name') order = 'LOWER(n.name) ASC';
+  else if (opts.sort === 'recent') order = 'n.updated_at DESC';
+  else if (opts.sort?.startsWith('field:')) {
+    const [, fieldId, kind] = opts.sort.split(':');
+    const val = `(SELECT fv.value FROM field_values fv WHERE fv.node_id = n.id AND fv.field_id = ?)`;
+    // Items without a value go last.
+    order = `(${val} IS NULL) ASC, ${kind === 'n' ? `CAST(${val} AS REAL)` : `LOWER(${val})`} ASC, LOWER(n.name) ASC`;
+    args.push(fieldId, fieldId);
+  }
   return db.getAllAsync<NodeWithCount>(
     `SELECT n.*, (SELECT COUNT(*) FROM nodes c WHERE c.parent_id = n.id AND c.deleted_at IS NULL) AS child_count
      FROM nodes n WHERE ${conds.join(' AND ')} ORDER BY ${order}`,
@@ -138,8 +144,8 @@ export async function createNode(input: NodeInput, opts: { id?: string; silent?:
   );
   const sort = (next?.m ?? -1) + 1;
   await db.runAsync(
-    `INSERT INTO nodes(id, parent_id, kind, name, notes, photo_uri, cutout_uri, qty, sort, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO nodes(id, parent_id, kind, name, notes, photo_uri, cutout_uri, qty, sort, created_at, updated_at, last_seen_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       input.parent_id,
@@ -152,8 +158,10 @@ export async function createNode(input: NodeInput, opts: { id?: string; silent?:
       sort,
       now,
       now,
+      now,
     ],
   );
+  await logEvent(id, 'created', null, now);
   if (input.tags?.length) {
     for (const tag of Array.from(new Set(input.tags.map(normalizeTag).filter(Boolean)))) {
       await db.runAsync('INSERT OR IGNORE INTO tags(node_id, tag) VALUES (?, ?)', [id, tag]);
@@ -164,7 +172,7 @@ export async function createNode(input: NodeInput, opts: { id?: string; silent?:
   return (await getNode(id))!;
 }
 
-export type NodePatch = Partial<Pick<NodeRow, 'kind' | 'name' | 'notes' | 'photo_uri' | 'cutout_uri' | 'qty'>>;
+export type NodePatch = Partial<Pick<NodeRow, 'kind' | 'name' | 'notes' | 'photo_uri' | 'cutout_uri' | 'qty' | 'expires_at'>>;
 
 export async function updateNode(id: string, patch: NodePatch) {
   const db = await getDb();
@@ -211,12 +219,17 @@ export async function moveNode(id: string, newParentId: string | null) {
     `SELECT MAX(sort) AS m FROM nodes WHERE ${newParentId === null ? 'parent_id IS NULL' : 'parent_id = ?'}`,
     newParentId === null ? [] : [newParentId],
   );
-  await db.runAsync('UPDATE nodes SET parent_id = ?, sort = ?, updated_at = ? WHERE id = ?', [
+  const dest = newParentId ? (await getNode(newParentId))?.name ?? 'a new place' : 'top level';
+  const now = Date.now();
+  await db.runAsync('UPDATE nodes SET parent_id = ?, sort = ?, updated_at = ?, last_seen_at = ?, last_seen_by = ? WHERE id = ?', [
     newParentId,
     (next?.m ?? -1) + 1,
-    Date.now(),
+    now,
+    now,
+    getMeId(),
     id,
   ]);
+  await logEvent(id, 'moved', { to: dest }, now);
   notifyDataChanged();
 }
 
@@ -245,6 +258,9 @@ export async function wipeAll() {
   }
   await db.withTransactionAsync(async () => {
     await db.runAsync('DELETE FROM tags');
+    await db.runAsync('DELETE FROM events');
+    await db.runAsync('DELETE FROM field_values');
+    await db.runAsync('DELETE FROM field_defs');
     await db.runAsync('DELETE FROM nodes');
   });
   notifyDataChanged();
@@ -268,9 +284,10 @@ export async function search(
     conds.push(
       `(LOWER(n.name) LIKE ? ESCAPE '\\' OR LOWER(IFNULL(n.notes,'')) LIKE ? ESCAPE '\\'
         OR LOWER(IFNULL(n.code,'')) LIKE ? ESCAPE '\\'
+        OR EXISTS (SELECT 1 FROM field_values fv WHERE fv.node_id = n.id AND LOWER(fv.value) LIKE ? ESCAPE '\\')
         OR EXISTS (SELECT 1 FROM tags t WHERE t.node_id = n.id AND t.tag LIKE ? ESCAPE '\\'))`,
     );
-    args.push(like, like, like, like);
+    args.push(like, like, like, like, like);
   }
   if (tag) {
     conds.push('EXISTS (SELECT 1 FROM tags t WHERE t.node_id = n.id AND t.tag = ?)');

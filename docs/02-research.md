@@ -128,3 +128,41 @@ We cannot determine either app's UI toolkit from listings. The design goal is cl
 ## Research log
 - Requested sources: box-ray.com, boxorganizer.app and both App Store pages. All four hosts were blocked by the sandbox network policy, so none could be read. Only search-result snippets (above) were used.
 - To finish: screenshots from both apps attached in chat, or the page text pasted in.
+
+---
+
+## Public-listing case study (supplied, 2026-12-03)
+
+Provenance: written from the public App Store listings and supplied by the project owner. I did not re-check it. **[V]** verified from the listing, **[I]** inferred, **[G]** gap (needs code or the developer). No binaries or traffic were inspected, and none should be: decrypting App Store binaries breaks FairPlay and Apple's terms.
+
+### BoxRay (id 1632693450) [V]
+- Seller Young-Ghee Hong, Productivity, 4+, 53.4 MB, free with in-app purchases, iOS 16.4+, visionOS listed.
+- Photograph boxes and contents; on-device cut-outs; suggested names; search by name or tag showing box and location; share a box by email invite (view and add).
+- Pricing: free tier of 5 boxes and 15 auto-names per month. Premium $1.99 per month or $14.99 per year (7-day trial on yearly).
+- History: 1.0 (2022), 1.1 subscription (2024), 1.2 (2025), **3.3 full rebuild (Oct 2025)** with on-device cut-outs, sharing, cross-item search, email-code sign-in; 3.3.2 fixed double-tap on the shutter saving twice; 3.3.3 added **CSV export** and wider cut-out support.
+- Privacy label: linked purchases, email, photos, user ID, product interaction; analytics user ID unlinked. So it has accounts, entitlements, a backend for shared content, and analytics. [I] likely native Swift/SwiftUI; cut-outs probably Apple Vision subject lifting; quota enforcement location unknown [G].
+
+### BoxOrganizer (id 1558366385) [V]
+- BO24 UG, Germany. Site spelling is **boxorganizer** (not "organiser"). Free with in-app purchases, iOS 15.1+, English and German, Chinese interface added 2021.
+- Projects with custom attributes; boxes that nest; add items manually or by scanning; **printable codes in single, grid and row layouts**; tags; sharing; search by name, tag or attribute, or scan a code. Data local; shared projects backed up to the cloud; anonymous usage data (switch-off available).
+- Pricing: BO+ Starter $2.99 per month or $24.99 per year, Smart $5.99 or $49.99, Pro $9.99 or $89.99, tiered by features and item count.
+- History signals: v0.3 fixed **images disappearing after an update or iCloud restore** (backup must carry photos); 2.1.2 "data migration fix" (schemas change; migrate carefully).
+
+### What we take from it
+| Finding | Our status |
+|---|---|
+| Nested boxes, tags, search with location | Done |
+| Printable codes: single, grid, row | Sizes and copies done; **layouts to add** |
+| Custom attributes per project | **Building**: typed fields per top-level place |
+| CSV export with a stable schema | Export done; **document the schema** |
+| Backups must keep photos | **Building**: bundle with photos as real files |
+| Double-tap on shutter saved twice (BoxRay bug) | **Check capture for a double-submit guard** |
+| On-device cut-outs and suggested names | **Building** in-browser models (web); Apple Vision later (iOS) |
+| Accounts, email invites, paid tiers | **Deliberately not in v1** (zero running cost) |
+
+### Decisions (owner, 2026-12-03)
+- **Zero running cost.** Everything on the device. Any later cloud goes through the user's own storage account.
+- **Naming suggestions:** an in-browser model of 1 to 10 MB (or a free API). Chosen: a small on-device classifier bundled with the app. The paid API key option is removed from the default path.
+- **Cut-outs on web:** in-browser model, loaded on demand.
+- **Storage format:** a plain-text database (JSON) as the portable backup and sync format, with photos stored as ordinary image files beside it. SQLite stays the fast local working store.
+- **Attributes:** typed fields (text, number, date, yes/no) defined once per top-level place.

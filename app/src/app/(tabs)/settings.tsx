@@ -1,4 +1,4 @@
-import * as Haptics from 'expo-haptics';
+import { router } from 'expo-router';
 import { SymbolView, type SFSymbol } from '@/components/icon';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Switch, Text, TextInput, View } from 'react-native';
@@ -7,12 +7,16 @@ import { TabScreen } from '@/components/screen';
 import { PressableScale, SectionHeader } from '@/components/ui';
 import { ThemedText } from '@/components/themed-text';
 import { Radius } from '@/constants/theme';
+import { addPerson, getMeId, listPeople, removePerson, setMeId } from '@/db/activity';
 import { countNodes, wipeAll } from '@/db/nodes';
 import { useQuery } from '@/db';
 import { useTheme } from '@/hooks/use-theme';
-import { importInventoryJson, shareInventoryCsv, shareInventoryJson } from '@/lib/exchange';
-import { getApiKey, getAutoSuggest, setApiKey, setAutoSuggest } from '@/lib/settings';
+import { exportBackupZip, importBackupFile } from '@/lib/bundle';
+import { shareInventoryCsv, shareInventoryJson } from '@/lib/exchange';
+import { getLastBackup, getLocalAi, requestPersistentStorage, setLocalAi } from '@/lib/settings';
 import { dialog } from '@/lib/dialog';
+import { demoSupported, loadDemo } from '@/lib/demo';
+import { localMlSupported } from '@/lib/ml';
 
 function Row({
   icon,
@@ -31,13 +35,8 @@ function Row({
 }) {
   const theme = useTheme();
   const tint = danger ? theme.danger : theme.accent;
-  return (
-    <PressableScale
-      onPress={onPress}
-      disabled={!onPress}
-      haptic={!!onPress}
-      scaleTo={0.99}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14 }}>
+  const content = (
+    <>
       <View
         style={{
           width: 32,
@@ -47,13 +46,21 @@ function Row({
           alignItems: 'center',
           justifyContent: 'center',
         }}>
-        <SymbolView name={icon} size={17} tintColor="#fff" />
+        <SymbolView name={icon} size={17} tintColor={danger ? '#fff' : theme.onAccent} />
       </View>
       <View style={{ flex: 1 }}>
         <Text style={{ color: danger ? theme.danger : theme.text, fontSize: 17 }}>{title}</Text>
         {subtitle ? <ThemedText themeColor="textSecondary" type="small">{subtitle}</ThemedText> : null}
       </View>
       {right}
+    </>
+  );
+  const rowStyle = { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14 } as const;
+  // A row with no action is a plain view: a disabled button would mark its switch as disabled too.
+  if (!onPress) return <View style={rowStyle}>{content}</View>;
+  return (
+    <PressableScale onPress={onPress} scaleTo={0.99} style={rowStyle}>
+      {content}
     </PressableScale>
   );
 }
@@ -68,16 +75,24 @@ function Group({ children }: { children: React.ReactNode }) {
 }
 
 export default function SettingsScreen() {
-  const theme = useTheme();
   const { data: total } = useQuery(countNodes, []);
-  const [keyDraft, setKeyDraft] = useState('');
-  const [hasKey, setHasKey] = useState(false);
-  const [auto, setAuto] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [lastBackup, setLastBackupState] = useState<number | null>(null);
+  const [persisted, setPersisted] = useState<boolean | null>(null);
+  const [localAi, setLocalAiState] = useState(true);
+  const [personDraft, setPersonDraft] = useState('');
+  const { data: people } = useQuery(() => listPeople(), []);
+  const theme = useTheme();
+  const addDraftPerson = useCallback(async () => {
+    if (!personDraft.trim()) return;
+    await addPerson(personDraft);
+    setPersonDraft('');
+  }, [personDraft]);
 
   useEffect(() => {
-    getApiKey().then((k) => setHasKey(!!k));
-    getAutoSuggest().then(setAuto);
+    getLastBackup().then(setLastBackupState);
+    getLocalAi().then(setLocalAiState);
+    requestPersistentStorage().then(setPersisted);
   }, []);
 
   const run = useCallback(async (label: string, fn: () => Promise<string | void>) => {
@@ -93,106 +108,151 @@ export default function SettingsScreen() {
     }
   }, [busy]);
 
-  const saveKey = async () => {
-    await setApiKey(keyDraft.trim() || null);
-    setHasKey(!!keyDraft.trim());
-    setKeyDraft('');
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-  };
-
   return (
-    <TabScreen title="SETTINGS">
-      <SectionHeader title="Smart suggestions" />
-      <Group>
-        <Row
-          icon="sparkles"
-          title="Suggest names from photos"
-          subtitle={hasKey ? 'On. Photos are sent to the vision API.' : 'Needs an API key below.'}
-          right={
-            <Switch
-              value={auto && hasKey}
-              disabled={!hasKey}
-              onValueChange={(v) => {
-                setAuto(v);
-                setAutoSuggest(v);
-              }}
+    <TabScreen title="Settings">
+      {localMlSupported ? (
+        <>
+          <SectionHeader title="On-device smart features" />
+          <Group>
+            <Row
+              icon="sparkles"
+              title="Names and cut-outs"
+              subtitle="Free, no account or key. Reads the photo and any printed text right here in your browser, and nothing is uploaded. Downloads about 25 MB the first time."
+              right={
+                <Switch
+                  trackColor={{ true: theme.accent, false: theme.backgroundSelected }}
+                  thumbColor={theme.onAccent === '#FFFFFF' ? '#FFFFFF' : '#000000'}
+                  value={localAi}
+                  onValueChange={(v) => {
+                    setLocalAiState(v);
+                    setLocalAi(v);
+                  }}
+                />
+              }
             />
-          }
-        />
-        <View style={{ padding: 14, gap: 10 }}>
-          <TextInput
-            value={keyDraft}
-            onChangeText={setKeyDraft}
-            placeholder={hasKey ? 'Key saved. Paste a new one to replace' : 'Paste your Anthropic API key'}
-            placeholderTextColor={theme.textSecondary}
-            autoCapitalize="none"
-            autoCorrect={false}
-            secureTextEntry
-            style={{
-              fontSize: 16,
-              color: theme.text,
-              backgroundColor: theme.backgroundSelected,
-              borderRadius: 10,
-              paddingHorizontal: 12,
-              height: 42,
-            }}
-          />
-          <View style={{ flexDirection: 'row', gap: 10 }}>
-            <PressableScale
-              onPress={saveKey}
-              disabled={!keyDraft.trim()}
-              style={{ backgroundColor: theme.accent, paddingHorizontal: 16, paddingVertical: 9, borderRadius: 10, opacity: keyDraft.trim() ? 1 : 0.4 }}>
-              <Text style={{ color: theme.onAccent, fontWeight: '600' }}>Save Key</Text>
-            </PressableScale>
-            {hasKey ? (
-              <PressableScale
-                onPress={async () => {
-                  await setApiKey(null);
-                  setHasKey(false);
-                }}
-                style={{ backgroundColor: theme.backgroundSelected, paddingHorizontal: 16, paddingVertical: 9, borderRadius: 10 }}>
-                <Text style={{ color: theme.danger, fontWeight: '600' }}>Remove</Text>
+          </Group>
+        </>
+      ) : null}
+
+      <SectionHeader title="People" />
+      <Group>
+        {(people ?? []).map((p) => (
+          <Row
+            key={p.id}
+            icon="person"
+            title={p.name}
+            subtitle={getMeId() === p.id ? 'This is you. Your checks are signed with this name.' : 'Tap to make this you on this device. Long names are fine.'}
+            onPress={() => setMeId(p.id)}
+            right={
+              <PressableScale onPress={() => dialog(`Remove ${p.name}?`, 'Past history keeps working.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Remove', style: 'destructive', onPress: () => removePerson(p.id) }])} accessibilityLabel={`Remove ${p.name}`}>
+                <SymbolView name="xmark.circle.fill" size={20} tintColor={theme.textSecondary} />
               </PressableScale>
-            ) : null}
-          </View>
-          <ThemedText themeColor="textSecondary" type="small">
-            Stored in the iOS Keychain on this device. Test builds only: a public release will use our own server instead of a key on the phone.
-          </ThemedText>
+            }
+          />
+        ))}
+        <View style={{ flexDirection: 'row', gap: 10, padding: 12, alignItems: 'center' }}>
+          <TextInput
+            value={personDraft}
+            onChangeText={setPersonDraft}
+            placeholder={(people ?? []).length ? 'Add another person' : 'Your name, to sign what you check'}
+            placeholderTextColor={theme.textSecondary}
+            accessibilityLabel="Person name"
+            onSubmitEditing={addDraftPerson}
+            style={{ flex: 1, height: 42, borderRadius: 12, paddingHorizontal: 12, fontSize: 16, color: theme.text, backgroundColor: theme.backgroundSelected, outlineStyle: 'none' } as any}
+          />
+          <PressableScale onPress={addDraftPerson} disabled={!personDraft.trim()} style={{ backgroundColor: theme.accent, paddingHorizontal: 16, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', opacity: personDraft.trim() ? 1 : 0.4 }}>
+            <Text style={{ color: theme.onAccent, fontWeight: '700' }}>Add</Text>
+          </PressableScale>
         </View>
+        <ThemedText themeColor="textSecondary" type="small" style={{ paddingHorizontal: 14, paddingBottom: 12 }}>
+          Everyone you add is recorded in each item&apos;s history. Sharing one inventory live across phones needs an online service and is not switched on yet; for now, pass the backup file around.
+        </ThemedText>
       </Group>
 
-      <SectionHeader title="Share & backup" />
+      <SectionHeader title="Backup & share" />
       <Group>
         <Row
-          icon="square.and.arrow.up"
-          title="Export everything (with photos)"
-          subtitle="A .findnow.json file you can AirDrop or save"
-          onPress={() => run('Export', async () => `Exported ${await shareInventoryJson(null, true)} items.`)}
+          icon="square.and.arrow.down"
+          title="Back up everything"
+          subtitle={
+            lastBackup
+              ? `Zip with photos as real files. Last backup ${new Date(lastBackup).toLocaleDateString()}.`
+              : 'Zip with your photos as real files. Never backed up yet.'
+          }
+          onPress={() =>
+            run('Backup', async () => {
+              const n = await exportBackupZip(null);
+              setLastBackupState(await getLastBackup());
+              return `Backed up ${n} entries. Save the file to Files, iCloud Drive or Google Drive.`;
+            })
+          }
         />
         <Row
-          icon="photo.on.rectangle"
-          title="Export everything (no photos)"
-          subtitle="Smaller file"
-          onPress={() => run('Export', async () => `Exported ${await shareInventoryJson(null, false)} items.`)}
+          icon="square.and.arrow.up"
+          title="Export as text (JSON)"
+          subtitle="Readable text, photos embedded. Good for tools and diffs."
+          onPress={() => run('Export', async () => `Exported ${await shareInventoryJson(null, true)} items.`)}
         />
         <Row
           icon="tablecells"
           title="Export as spreadsheet (CSV)"
-          subtitle="Opens in Numbers or Excel"
+          subtitle="Opens in Numbers, Excel or Sheets"
           onPress={() => run('Export', async () => `Exported ${await shareInventoryCsv(null)} rows.`)}
         />
         <Row
-          icon="square.and.arrow.down"
-          title="Import from file"
-          subtitle="Adds to what you already have"
+          icon="arrow.down.to.line"
+          title="Restore or import"
+          subtitle="Pick a backup zip or a JSON file. Adds to what you have."
           onPress={() =>
             run('Import', async () => {
-              const n = await importInventoryJson(null);
-              return n ? `Imported ${n} items.` : undefined;
+              const n = await importBackupFile(null);
+              return n ? `Imported ${n} entries.` : undefined;
             })
           }
         />
+        <Row
+          icon="qrcode"
+          title="Print QR labels for all boxes"
+          subtitle="Stickers that open the right box when scanned"
+          onPress={() => router.push({ pathname: '/label', params: { id: 'all' } })}
+        />
       </Group>
+
+      {persisted !== null ? (
+        <>
+          <SectionHeader title="Storage" />
+          <Group>
+            <Row
+              icon="shippingbox"
+              title={persisted ? 'Browser storage is protected' : 'Browser storage may be cleared'}
+              subtitle={
+                persisted
+                  ? 'Your data lives on this device only.'
+                  : 'Safari can clear unused sites after about a week. Add Find Now to your Home Screen and back up regularly.'
+              }
+            />
+          </Group>
+        </>
+      ) : null}
+
+      {demoSupported ? (
+        <>
+          <SectionHeader title="Try it full" />
+          <Group>
+            <Row
+              icon="sparkles"
+              title="Load the demo library"
+              subtitle="See the app the way a long-time user does: areas, boxes, items, history and people. Replaces what is here, so back up first."
+              onPress={() =>
+                dialog('Replace your library with the demo?', 'Everything currently in Find Now on this device will be removed.', [
+                  { text: 'Cancel', style: 'cancel' },
+                  { text: 'Load demo', style: 'destructive', onPress: () => run('Demo', async () => { await loadDemo(); router.navigate('/'); }) },
+                ])
+              }
+            />
+          </Group>
+        </>
+      ) : null}
 
       <SectionHeader title="Library" />
       <Group>

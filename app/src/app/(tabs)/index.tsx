@@ -1,36 +1,162 @@
-import React from 'react';
-import { View } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { BackupReminder } from '@/components/backup-reminder';
 import { FloatingBar } from '@/components/floating-bar';
+import { SymbolView } from '@/components/icon';
 import { NodeGrid } from '@/components/node-views';
-import { TabScreen } from '@/components/screen';
-import { Button, EmptyState } from '@/components/ui';
-import { useQuery } from '@/db';
-import { listChildren } from '@/db/nodes';
+import { OutlineResults } from '@/components/outline';
+import { ThemedText } from '@/components/themed-text';
+import { Button, Chip, EmptyState, PressableScale } from '@/components/ui';
+import { Fonts } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { showAddMenu } from '@/lib/add-menu';
+import { demoSupported, loadDemo } from '@/lib/demo';
+import { dialog } from '@/lib/dialog';
+import {
+  HOME_SORT_LABEL,
+  VIEW_LABEL,
+  expiryState,
+  hitsToOutline,
+  matchesView,
+  pathOf,
+  searchInventory,
+  sortNodes,
+  useInventory,
+  type HomeSort,
+  type ViewFilter,
+} from '@/lib/inventory';
+import { timeAgo, useNow } from '@/lib/time';
 
-export default function PlacesScreen() {
+const VIEWS: ViewFilter[] = ['areas', 'storage', 'items', 'all'];
+
+export default function HomeScreen() {
   const theme = useTheme();
-  const { data } = useQuery(() => listChildren(null), []);
+  const insets = useSafeAreaInsets();
+  const { inv, ready } = useInventory();
+  const [query, setQuery] = useState('');
+  const [chosenView, setView] = useState<ViewFilter | null>(null);
+  const [sort, setSort] = useState<HomeSort>('added');
+  const [expiringOnly, setExpiringOnly] = useState(false);
+  const now = useNow();
+
+  const counts = useMemo(() => {
+    const c: Record<ViewFilter, number> = { all: inv.list.length, areas: 0, storage: 0, items: 0 };
+    for (const n of inv.list) {
+      if (n.kind === 'room') c.areas++;
+      else if (n.kind === 'item') c.items++;
+      else c.storage++;
+    }
+    return c;
+  }, [inv]);
+  const expiringCount = useMemo(() => inv.list.filter((n) => expiryState(n, now)).length, [inv, now]);
+
+  // With no areas yet (e.g. only loose items), fall back to everything so the page is never empty.
+  const browseView: ViewFilter = chosenView ?? (counts.areas > 0 ? 'areas' : 'all');
+  // A search looks everywhere unless you picked a type yourself.
+  const view: ViewFilter = query.trim() ? (chosenView ?? 'all') : browseView;
+
+  const searching = query.trim().length > 0;
+  const outline = useMemo(() => (searching ? hitsToOutline(inv, searchInventory(inv, query, view)) : []), [inv, query, view, searching]);
+  const hitCount = outline.filter((r) => r.hit).length;
+
+  const nodes = useMemo(() => {
+    let list = inv.list.filter((n) => matchesView(n, view));
+    if (expiringOnly) list = list.filter((n) => expiryState(n, now));
+    return sortNodes(list, expiringOnly && sort === 'added' ? 'expiry' : sort);
+  }, [inv, view, sort, expiringOnly, now]);
+
+  const subtitleFor = (n: (typeof nodes)[number]) => (n.ancestors.length ? pathOf(inv, n).slice(0, -1).map((p) => p.name).join(' › ') : undefined);
+  const flagFor = (n: (typeof nodes)[number]) => {
+    const e = expiryState(n, now);
+    if (e === 'expired') return 'Expired';
+    if (e === 'soon') return `Expires ${new Date(n.expires_at!).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`;
+    if (n.status !== 'active') return n.status === 'lent' ? 'Lent out' : n.status === 'moved' ? 'Moved' : n.status === 'gone' ? 'Used up' : null;
+    return null;
+  };
+
+  const pickSort = () =>
+    dialog('Sort by', undefined, [
+      ...(Object.keys(HOME_SORT_LABEL) as HomeSort[]).filter((k) => k !== 'manual').map((k) => ({ text: (k === sort ? '✓ ' : '') + HOME_SORT_LABEL[k], onPress: () => setSort(k) })),
+      { text: 'Cancel', style: 'cancel' as const },
+    ]);
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.background }}>
-      <TabScreen title="PLACES">
-        {data === undefined ? null : data.length === 0 ? (
+      <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 16, gap: 12, paddingBottom: 8 }}>
+        <ThemedText style={styles.title} accessibilityRole="header">Find Now</ThemedText>
+        <View style={[styles.search, { backgroundColor: theme.backgroundElement }]}>
+          <SymbolView name="magnifyingglass" size={18} tintColor={theme.textSecondary} />
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Search places, boxes, items"
+            placeholderTextColor={theme.textSecondary}
+            autoCapitalize="none"
+            autoCorrect={false}
+            returnKeyType="search"
+            accessibilityLabel="Search inventory"
+            style={[styles.input, { color: theme.text }]}
+          />
+          {searching ? (
+            <PressableScale onPress={() => setQuery('')} accessibilityLabel="Clear search" hitSlop={10}>
+              <SymbolView name="xmark.circle.fill" size={18} tintColor={theme.textSecondary} />
+            </PressableScale>
+          ) : null}
+        </View>
+        {inv.list.length > 0 ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 16 }} keyboardShouldPersistTaps="handled">
+            {VIEWS.map((v) => (
+              <Chip key={v} label={`${VIEW_LABEL[v]} ${counts[v]}`} selected={view === v} onPress={() => setView(chosenView === v && v !== 'all' ? null : v)} />
+            ))}
+            {expiringCount > 0 ? <Chip label={`Expiring ${expiringCount}`} selected={expiringOnly} onPress={() => setExpiringOnly((x) => !x)} /> : null}
+            {!searching ? <Chip label={`Sort: ${HOME_SORT_LABEL[sort]}`} dashed onPress={pickSort} /> : null}
+          </ScrollView>
+        ) : null}
+      </View>
+
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 140, paddingTop: 4 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+        {!ready ? null : inv.list.length === 0 ? (
           <EmptyState
-            symbol="house"
-            title="Start with a room"
-            body="Photograph a room or area first, then add shelves, boxes and items inside it. Everything stays findable with Search.">
+            symbol="camera"
+            title="Take a photo to begin"
+            body="Photograph a room, a box or a thing. Find Now names it, cuts it out and files it. Search finds it later.">
             <View style={{ gap: 12, alignSelf: 'stretch' }}>
-              <Button title="Add First Place" icon="camera" onPress={() => showAddMenu(null, null)} />
+              <Button title="Add first photo" icon="camera" onPress={() => showAddMenu(null, null)} />
+              {demoSupported ? <Button title="See it with a demo library" kind="secondary" onPress={() => loadDemo().catch((e) => dialog('Demo failed', String(e?.message ?? e)))} /> : null}
             </View>
           </EmptyState>
+        ) : searching ? (
+          outline.length === 0 ? (
+            <EmptyState symbol="magnifyingglass" title="Nothing found" body={`No ${view === 'all' ? 'place, box or item' : VIEW_LABEL[view].toLowerCase()} matches "${query.trim()}".`} />
+          ) : (
+            <>
+              <ThemedText themeColor="textSecondary" style={{ paddingHorizontal: 16, paddingBottom: 6, fontSize: 13 }}>
+                {hitCount} {hitCount === 1 ? 'match' : 'matches'}
+              </ThemedText>
+              <OutlineResults rows={outline} query={query} />
+            </>
+          )
+        ) : nodes.length === 0 ? (
+          <EmptyState symbol="checkmark.circle" title="Nothing here" body={expiringOnly ? 'Nothing is expiring soon.' : 'No entries of this kind yet.'} />
         ) : (
-          <NodeGrid nodes={data} />
+          <>
+            <BackupReminder />
+            <NodeGrid nodes={nodes} subtitleFor={subtitleFor} flagFor={flagFor} />
+            <ThemedText themeColor="textSecondary" style={{ textAlign: 'center', fontSize: 12, paddingTop: 4 }}>
+              {nodes.length} {nodes.length === 1 ? 'entry' : 'entries'}{nodes[0] && sort === 'modified' ? ` · latest edit ${timeAgo(nodes[0].updated_at)}` : ''}
+            </ThemedText>
+          </>
         )}
-      </TabScreen>
-      <FloatingBar parentId={null} parentKind={null} placeholder="Search everything" />
+      </ScrollView>
+      <FloatingBar parentId={null} parentKind={null} hideSearch />
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  title: { fontFamily: Fonts.serif, fontSize: 46, lineHeight: 50, fontWeight: '400', letterSpacing: -0.5 },
+  search: { height: 48, borderRadius: 24, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16 },
+  input: { flex: 1, minWidth: 0, fontSize: 17, height: 48, outlineStyle: 'none' } as any,
+});
