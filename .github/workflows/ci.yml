@@ -23,3 +23,18 @@ jobs:
       - run: npm run lint
       # Proves Metro can bundle every screen for iOS (no Apple tooling needed).
       - run: npx expo export --platform ios --output-dir /tmp/export-ios
+  api:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      # The real Worker against simulated D1 and R2: accounts, sync, photos, sharing, demo read-only.
+      - run: npm test

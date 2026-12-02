@@ -7,6 +7,7 @@ import { PressableScale } from '@/components/ui';
 import { useQuery } from '@/db';
 import { countNodes } from '@/db/nodes';
 import { useTheme } from '@/hooks/use-theme';
+import { useAccount } from '@/lib/account-hook';
 import { getLastBackup } from '@/lib/settings';
 
 const WEEK = 7 * 24 * 3600 * 1000;
@@ -21,7 +22,9 @@ export function BackupReminder() {
     if (total < 3 || (last && Date.now() - last < WEEK)) return null;
     return last ? 'due' : 'never';
   }, []);
-  if (hidden || !state) return null;
+  const acct = useAccount();
+  // Signed in: the account is the backup. Demo: nothing here is worth saving.
+  if (hidden || !state || acct.user) return null;
   return (
     <View style={{ marginHorizontal: 16, marginBottom: 14, borderRadius: 16, backgroundColor: theme.backgroundElement, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 }}>
       <SymbolView name="square.and.arrow.down" size={22} tintColor={theme.text} />

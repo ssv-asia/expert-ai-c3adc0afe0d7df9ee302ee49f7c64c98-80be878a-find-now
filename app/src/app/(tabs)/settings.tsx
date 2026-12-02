@@ -19,6 +19,8 @@ import { getLastBackup, getLocalAi, requestPersistentStorage, setLocalAi } from 
 import { dialog } from '@/lib/dialog';
 import { demoSupported, loadDemo } from '@/lib/demo';
 import { localMlSupported } from '@/lib/ml';
+import { accountSupported } from '@/lib/account';
+import { useAccount } from '@/lib/account-hook';
 
 function Row({
   icon,
@@ -86,6 +88,7 @@ export default function SettingsScreen() {
   const { data: people } = useQuery(() => listPeople(), []);
   const { data: activity } = useQuery(() => recentActivity(12), []);
   const theme = useTheme();
+  const acct = useAccount();
   const addDraftPerson = useCallback(async () => {
     if (!personDraft.trim()) return;
     await addPerson(personDraft);
@@ -113,6 +116,26 @@ export default function SettingsScreen() {
 
   return (
     <TabScreen title="Settings">
+      {accountSupported ? (
+        <>
+          <SectionHeader title="Account" />
+          <Group>
+            <Row
+              icon="person"
+              title={acct.user ? acct.user.name : 'Sign in or create an account'}
+              subtitle={
+                acct.user
+                  ? acct.user.demo
+                    ? 'Read-only demo library'
+                    : acct.syncing ? 'Syncing…' : acct.error ? 'Needs attention' : `${acct.user.email} · ${acct.lastSyncAt ? `synced ${timeAgo(acct.lastSyncAt)}` : 'not synced yet'}`
+                  : 'Optional. Back up online, use more than one device, share with family.'
+              }
+              onPress={() => router.push('/account')}
+            />
+          </Group>
+        </>
+      ) : null}
+
       {localMlSupported ? (
         <>
           <SectionHeader title="On-device smart features" />
@@ -249,7 +272,7 @@ export default function SettingsScreen() {
         </>
       ) : null}
 
-      {demoSupported ? (
+      {demoSupported && !acct.user ? (
         <>
           <SectionHeader title="Try it full" />
           <Group>
@@ -276,7 +299,7 @@ export default function SettingsScreen() {
           title="Delete all data"
           danger
           onPress={() =>
-            dialog('Delete everything?', 'This permanently removes all places, boxes, items and photos on this device.', [
+            dialog('Delete everything?', acct.user && !acct.user.demo ? 'This permanently removes all places, boxes, items and photos on this device and, because you are signed in, from your account and every device using it.' : 'This permanently removes all places, boxes, items and photos on this device.', [
               { text: 'Cancel', style: 'cancel' },
               { text: 'Delete All', style: 'destructive', onPress: () => run('Delete', async () => { await wipeAll(); return 'All data removed.'; }) },
             ])
