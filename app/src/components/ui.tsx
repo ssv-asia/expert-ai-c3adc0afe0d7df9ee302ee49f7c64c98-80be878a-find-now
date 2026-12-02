@@ -8,6 +8,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
 import type { NodeKind } from '@/db/types';
 import { useTheme } from '@/hooks/use-theme';
+import { dialog } from '@/lib/dialog';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -185,3 +186,29 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.two,
   },
 });
+
+export type SortMode = 'manual' | 'name' | 'recent';
+const SORT_LABEL: Record<SortMode, string> = { manual: 'Manual', name: 'Name A–Z', recent: 'Recently edited' };
+
+/** Small "Sort: …" control that opens a choice dialog. */
+export function SortButton({ value, onChange }: { value: SortMode; onChange: (v: SortMode) => void }) {
+  const theme = useTheme();
+  return (
+    <PressableScale
+      onPress={() =>
+        dialog('Sort by', undefined, [
+          ...(Object.keys(SORT_LABEL) as SortMode[]).map((k) => ({
+            text: (k === value ? '✓ ' : '') + SORT_LABEL[k],
+            onPress: () => onChange(k),
+          })),
+          { text: 'Cancel', style: 'cancel' as const },
+        ])
+      }
+      accessibilityLabel="Sort"
+      scaleTo={0.96}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+      <SymbolView name="arrow.up.arrow.down" size={13} tintColor={theme.textSecondary} />
+      <Text style={{ color: theme.textSecondary, fontSize: 13, fontWeight: '600' }}>{SORT_LABEL[value]}</Text>
+    </PressableScale>
+  );
+}

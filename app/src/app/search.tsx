@@ -12,6 +12,7 @@ import { useQuery } from '@/db';
 import { getAllTagsWithCounts, getNode, pathLabel, search, type SearchHit } from '@/db/nodes';
 import { useTheme } from '@/hooks/use-theme';
 import { usePhotoUri } from '@/lib/photos';
+import { timeAgo } from '@/lib/time';
 
 function Highlight({ text, q, style }: { text: string; q: string; style?: object }) {
   const theme = useTheme();
@@ -41,7 +42,7 @@ function ResultRow({ hit, q }: { hit: SearchHit; q: string }) {
       <View style={{ flex: 1, gap: 2 }}>
         <Highlight text={node.name || 'Untitled'} q={q} style={{ color: theme.text, fontSize: 17, fontWeight: '600' }} />
         <ThemedText themeColor="textSecondary" type="small" numberOfLines={2}>
-          {path.length > 1 ? pathLabel(path, false) : 'Top level'}
+          {path.length > 1 ? pathLabel(path, false) : 'Top level'} · {timeAgo(node.updated_at)}
         </ThemedText>
       </View>
       {node.code ? (

@@ -7,7 +7,7 @@ import { ScrollView, Text, View } from 'react-native';
 import { FloatingBar } from '@/components/floating-bar';
 import { NodeGrid, openNode } from '@/components/node-views';
 import { ThemedText } from '@/components/themed-text';
-import { Button, Chip, EmptyState, KindIcon, PressableScale, SectionHeader } from '@/components/ui';
+import { Button, Chip, EmptyState, KindIcon, PressableScale, SectionHeader, SortButton, type SortMode } from '@/components/ui';
 import { useQuery } from '@/db';
 import { deleteNode, getChildTagCounts, getNode, getPath, getTags, listChildren, updateNode } from '@/db/nodes';
 import { KIND_LABEL } from '@/db/types';
@@ -16,6 +16,7 @@ import { showAddMenu } from '@/lib/add-menu';
 import { shareInventoryCsv, shareInventoryJson } from '@/lib/exchange';
 import { usePhotoUri } from '@/lib/photos';
 import { dialog } from '@/lib/dialog';
+import { timeAgo } from '@/lib/time';
 
 function Action({ icon, label, onPress, danger }: { icon: SFSymbol; label: string; onPress: () => void; danger?: boolean }) {
   const theme = useTheme();
@@ -43,8 +44,9 @@ export default function NodeDetail() {
   const { data: node } = useQuery(() => getNode(id), [id]);
   const { data: path } = useQuery(() => getPath(id), [id]);
   const [filterTag, setFilterTag] = useState<string | null>(null);
+  const [sort, setSort] = useState<SortMode>('manual');
   const { data: allChildren } = useQuery(() => listChildren(id), [id]);
-  const { data: children } = useQuery(() => listChildren(id, { tag: filterTag }), [id, filterTag]);
+  const { data: children } = useQuery(() => listChildren(id, { tag: filterTag, sort }), [id, filterTag, sort]);
   const { data: childTags } = useQuery(() => getChildTagCounts(id), [id]);
   const { data: tags } = useQuery(() => getTags(id), [id]);
   const cut = usePhotoUri(node?.cutout_uri);
@@ -131,7 +133,7 @@ export default function NodeDetail() {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <KindIcon kind={node.kind} size={16} />
             <ThemedText themeColor="textSecondary" type="small">
-              {KIND_LABEL[node.kind]}
+              {KIND_LABEL[node.kind]} · edited {timeAgo(node.updated_at)}
             </ThemedText>
           </View>
 
@@ -173,7 +175,10 @@ export default function NodeDetail() {
           <Action icon="trash" label="Delete" danger onPress={confirmDelete} />
         </View>
 
-        <SectionHeader title={allChildren && allChildren.length > 0 ? `Inside · ${allChildren.length}` : 'Inside'} />
+        <SectionHeader
+          title={allChildren && allChildren.length > 0 ? `Inside · ${allChildren.length}` : 'Inside'}
+          right={allChildren && allChildren.length > 1 ? <SortButton value={sort} onChange={setSort} /> : undefined}
+        />
         {childTags && childTags.length > 0 ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 16, paddingBottom: 14 }}>
             {childTags.map((t) => (

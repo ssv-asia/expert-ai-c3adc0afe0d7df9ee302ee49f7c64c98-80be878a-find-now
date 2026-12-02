@@ -10,11 +10,13 @@ import { useQuery } from '@/db';
 import { getNode } from '@/db/nodes';
 import { useTheme } from '@/hooks/use-theme';
 import {
+  LABEL_LAYOUTS,
   LABEL_SIZES,
   labelSpecFor,
   labelSpecsForSubtree,
   printLabels,
   shareLabelsPdf,
+  type LabelLayout,
   type LabelSize,
 } from '@/lib/exchange';
 import { nodeQrPayload, qrSvg } from '@/lib/qr';
@@ -27,12 +29,13 @@ export default function LabelScreen() {
   const { data: node } = useQuery(() => (all ? Promise.resolve(null) : getNode(id)), [id]);
   const { data: spec } = useQuery(() => (all ? Promise.resolve(null) : labelSpecFor(id)), [id]);
   const [size, setSize] = useState<LabelSize>('medium');
+  const [layout, setLayout] = useState<LabelLayout>('grid');
   const [copies, setCopies] = useState(1);
   const [withItems, setWithItems] = useState(false);
   const [busy, setBusy] = useState(false);
   const { data: batch } = useQuery(() => labelSpecsForSubtree(all ? null : id, withItems), [id, withItems]);
   const xml = useMemo(() => qrSvg(nodeQrPayload(id), 8, 2), [id]);
-  const opts = { size, copies };
+  const opts = { size, copies, layout };
 
   const run = async (fn: () => Promise<void>) => {
     if (busy) return;
@@ -87,6 +90,17 @@ export default function LabelScreen() {
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {(Object.keys(LABEL_SIZES) as LabelSize[]).map((k) => (
               <Chip key={k} label={LABEL_SIZES[k].title} selected={size === k} onPress={() => setSize(k)} />
+            ))}
+          </View>
+        </View>
+
+        <View>
+          <View style={{ marginHorizontal: -16 }}>
+            <SectionHeader title="Layout" />
+          </View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {(Object.keys(LABEL_LAYOUTS) as LabelLayout[]).map((k) => (
+              <Chip key={k} label={LABEL_LAYOUTS[k]} selected={layout === k} onPress={() => setLayout(k)} />
             ))}
           </View>
         </View>

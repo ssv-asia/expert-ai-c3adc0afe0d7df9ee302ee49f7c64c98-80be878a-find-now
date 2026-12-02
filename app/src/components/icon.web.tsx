@@ -17,6 +17,7 @@ const MAP: Partial<Record<string, IonName>> = {
   plus: 'add',
   'plus.circle.fill': 'add-circle',
   'xmark.circle.fill': 'close-circle',
+  'arrow.up.arrow.down': 'swap-vertical',
   xmark: 'close',
   minus: 'remove',
   checkmark: 'checkmark',

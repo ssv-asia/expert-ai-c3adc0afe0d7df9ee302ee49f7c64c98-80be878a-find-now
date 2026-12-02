@@ -200,7 +200,13 @@ export async function importJsonText(text: string, parentId: string | null): Pro
 export type LabelSpec = { id: string; name: string; path: string; code?: string | null };
 
 export type LabelSize = 'small' | 'medium' | 'large';
-export type LabelOptions = { size: LabelSize; copies: number };
+export type LabelLayout = 'grid' | 'row' | 'single';
+export const LABEL_LAYOUTS: Record<LabelLayout, string> = {
+  grid: 'Sheet (grid)',
+  row: 'Strip (one per row)',
+  single: 'One per page',
+};
+export type LabelOptions = { size: LabelSize; copies: number; layout?: LabelLayout };
 export const LABEL_SIZES: Record<LabelSize, { title: string; w: number; h: number; qr: number; name: number; path: number }> = {
   small: { title: 'Small 62×29 mm', w: 62, h: 29, qr: 22, name: 11, path: 6.5 },
   medium: { title: 'Medium 90×38 mm', w: 90, h: 38, qr: 30, name: 15, path: 8.5 },
@@ -221,6 +227,7 @@ function esc(s: string) {
 export function labelsHtml(labels: LabelSpec[], opts: LabelOptions = { size: 'medium', copies: 1 }): string {
   const z = LABEL_SIZES[opts.size];
   const copies = Math.min(20, Math.max(1, Math.round(opts.copies) || 1));
+  const layout = opts.layout ?? 'grid';
   const cells = labels
     .flatMap((l) => Array.from({ length: copies }, () => l))
     .map(
@@ -231,11 +238,11 @@ export function labelsHtml(labels: LabelSpec[], opts: LabelOptions = { size: 'me
     )
     .join('');
   return `<!doctype html><html><head><meta charset="utf-8"><style>
-    @page { margin: 10mm; }
+    @page { ${layout === 'single' ? `size: ${z.w}mm ${z.h}mm; margin: 0` : 'margin: 10mm'}; }
     body { font-family: -apple-system, Helvetica, Arial, sans-serif; margin: 0; }
-    .grid { display: flex; flex-wrap: wrap; gap: 4mm; }
+    .grid { display: flex; ${layout === 'row' ? 'flex-direction: column; gap: 0' : layout === 'single' ? 'flex-direction: column; gap: 0' : 'flex-wrap: wrap; gap: 4mm'}; }
     .label { width: ${z.w}mm; height: ${z.h}mm; border: 1px solid #999; border-radius: 3mm; padding: 2.5mm;
-      display: flex; align-items: center; gap: 3mm; box-sizing: border-box; page-break-inside: avoid; overflow: hidden; }
+      display: flex; align-items: center; gap: 3mm; box-sizing: border-box; page-break-inside: avoid; overflow: hidden;${layout === 'single' ? ' border: none; border-radius: 0; page-break-after: always;' : ''} }
     .qr { width: ${z.qr}mm; height: ${z.qr}mm; flex: none; } .qr svg { width: 100%; height: 100%; }
     .code { font-size: ${z.name + 3}pt; font-weight: 800; letter-spacing: .5pt; line-height: 1; }
     .name { font-size: ${z.name}pt; font-weight: 700; line-height: 1.15; word-break: break-word; }
