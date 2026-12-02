@@ -73,8 +73,54 @@ Only the screens shown on box-ray.com; other screens (add flow, settings, paywal
 5. Monochrome: let the user's photos supply all the colour.
 6. Our difference remains room-first nesting; the screens above show how to keep it as visually calm as theirs.
 
-## UX teardown: BoxOrganizer (PENDING)
-No screenshots yet. Needed to match its nesting, QR label and sharing flows.
+## UX teardown: BoxOrganizer (from 6 App Store screenshots, German storefront, 4.5 stars, iPhone and iPad)
+Not stored in this repo (third-party assets). Marketing copy is English.
+
+**Positioning**: "Never dig through boxes again. Label it, snap it, find it in seconds." Headlines use a bold serif; the in-app text is a humanist sans.
+
+**Home ("BoxOrganizer")** (dark mode shown): top bar with camera and info icons on the left, bell and an initials avatar on the right; large title; a toolbar of **sort/list options, a "Search your Inventory" field, and a square "+" button**; a **"My Projects"** list. Each project row has a **coloured dot**, a name (Emma's Garage, Home, Summer…), "last modified yesterday at 11:29 PM", a **people icon when shared**, and a "..." menu.
+
+**Project contents** (light mode, warm beige page, white rounded card): same toolbar plus a **history (clock) button**; a "Content" list where boxes and items are mixed. Rows show a thumbnail (a photo, a coloured icon tile, or a default cardboard-box icon), a bold name, a "last modified" line and "...". Boxes nest inside boxes.
+
+**"Organize by room, move or season"**: projects are free-form groupings, like a basement or Christmas decorations.
+
+**Edit Project sheet** (modal, "Update" in the top right): a large coloured circle; a **Cloud | Local** toggle per project; an Identification card with the name and a **row of colour swatches**; a **Tags** card with a dashed "+" button; **Attributes** with "Add Attribute".
+
+**Item detail**: full-bleed photo header with a circular back button and share (people) and history icons; the name; a **#tag chip**; then **attribute cards**: "Amount" with a − / 1 / + stepper, "Note" free text. Marketing says "Photos, dates, notes. Purchase dates, quantities, tags and more", so attributes are typed fields (number, text, date).
+
+**Print a label for every box**: a Printer screen with a label preview, then **Document Settings: Layout (Single, presumably also sheets), Size (Big, others), Additional Copies**, and a Print button. "Scan its QR code later to see what's inside."
+
+**Search**: its own screen with a field and filter button, a black wide **"Search whole inventory"** button (so search is scoped to the current place by default), a Results card (box icon or photo thumbnail, name, last modified, chevron) and "3 elements found".
+
+**Works offline, no account needed. Sign in only when you want sync and sharing.**
+
+**Visual language**: warm beige and white in light mode, near-black with dark-grey cards in dark mode, black text, blue for text actions, colour reserved for project dots and swatches, 12 to 16 px rounded cards. Row-list driven, not photo-grid driven.
+
+### What we take from it
+1. **Local-first with optional sign-in** matches our architecture; per-project Cloud/Local is a good model for sync later.
+2. **Typed custom attributes** (amount, note, purchase date, and user-defined) are a strong feature for insurance and moving use. Our current model only has quantity and notes.
+3. **Search scoped to here, with a "whole inventory" switch.**
+4. **Per-label print settings** (layout, size, copies), not only a fixed label.
+5. **History log** of changes and "last modified" on every row.
+6. **Colour-coded projects** and a clear "shared" indicator.
+7. Sort options on every list.
+
+### Feature matrix (what each app is known to do, vs ours)
+| Capability | BoxRay | BoxOrganizer | Find Now v1 |
+|---|---|---|---|
+| Photo of each box and item | yes | yes | yes |
+| On-device background removal | yes (site: "cut out on your phone") | not shown | not yet (UI ready) |
+| Handwritten label scan | yes (site) | no | yes (with API key) |
+| QR labels, print, scan | QR scanning mentioned | yes, print settings | yes (basic print) |
+| Nesting | box in location | boxes in boxes | any depth |
+| Tags and search | yes | yes | yes |
+| Quantity | not shown | yes (Amount) | yes |
+| Typed custom attributes | no | yes | no (planned) |
+| Sharing and sync | yes (Android: cloud backup) | optional, per project | file-based only |
+| Offline, no account | yes | yes | yes |
+| History log | not shown | yes | no (planned) |
+| Colour-coded groups | no | yes | no (planned) |
+| Free tier | first 5 boxes (site) | free with subscription tiers | fully free in v1 |
 
 ## Design library question (PENDING)
 We cannot determine either app's UI toolkit from listings. The design goal is clear without it: a simple, native-feeling iOS look (system fonts, SF Symbols, large titles, sheets, native gestures). See `03-tech.md` for how to achieve that in Expo.
