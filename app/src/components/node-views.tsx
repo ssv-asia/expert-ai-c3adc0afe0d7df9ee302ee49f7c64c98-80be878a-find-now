@@ -21,7 +21,7 @@ export function openNode(id: string) {
  * Visual tile, BoxRay style: no card chrome. The picture (or a background-removed
  * cut-out) sits directly on the page with rounded corners, the name underneath.
  */
-export function NodeTile({ node, width, aspect = 1 }: { node: NodeWithCount; width: number; aspect?: number }) {
+export function NodeTile({ node, width, aspect = 1, subtitle, flag }: { node: NodeWithCount; width: number; aspect?: number; subtitle?: string; flag?: string | null }) {
   const theme = useTheme();
   const cut = usePhotoUri(node.cutout_uri);
   const photo = usePhotoUri(node.photo_uri);
@@ -68,25 +68,33 @@ export function NodeTile({ node, width, aspect = 1 }: { node: NodeWithCount; wid
         <ThemedText type="smallBold" numberOfLines={2} style={{ fontSize: 15, lineHeight: 19 }}>
           {node.name || 'Untitled'}
         </ThemedText>
+        {subtitle ? (
+          <ThemedText themeColor="textSecondary" numberOfLines={1} style={{ fontSize: 12.5, lineHeight: 16 }}>
+            {subtitle}
+          </ThemedText>
+        ) : null}
+        {flag ? (
+          <Text style={{ color: theme.danger, fontSize: 12, fontWeight: '600' }}>{flag}</Text>
+        ) : null}
       </View>
     </PressableScale>
   );
 }
 
 /** Two- or three-column masonry: tiles keep their own picture's proportions. */
-export function NodeGrid({ nodes }: { nodes: NodeWithCount[] }) {
+export function NodeGrid<T extends NodeWithCount>({ nodes, subtitleFor, flagFor }: { nodes: T[]; subtitleFor?: (n: T) => string | undefined; flagFor?: (n: T) => string | null }) {
   const { width: screen } = useWindowDimensions();
   const columns = screen >= 700 ? 3 : 2;
   const avail = Math.min(screen, 640);
   const tileW = (avail - GRID_PADDING * 2 - GRID_GAP * (columns - 1)) / columns;
-  const cols: NodeWithCount[][] = Array.from({ length: columns }, () => []);
+  const cols: T[][] = Array.from({ length: columns }, () => []);
   nodes.forEach((n, i) => cols[i % columns].push(n));
   return (
     <View style={styles.grid}>
       {cols.map((col, ci) => (
         <View key={ci} style={{ width: tileW }}>
           {col.map((n) => (
-            <NodeTile key={n.id} node={n} width={tileW} />
+            <NodeTile key={n.id} node={n} width={tileW} subtitle={subtitleFor?.(n)} flag={flagFor?.(n)} />
           ))}
         </View>
       ))}

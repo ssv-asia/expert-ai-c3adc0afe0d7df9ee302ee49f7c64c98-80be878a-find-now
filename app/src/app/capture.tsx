@@ -26,7 +26,8 @@ import { savePhoto } from '@/lib/photos';
 import { autoCutout } from '@/lib/cutout-job';
 import { localMlSupported } from '@/lib/ml';
 import { getLocalAi } from '@/lib/settings';
-import { suggestName, SuggestUnavailable } from '@/lib/suggest';
+import { analyzePhoto, splitIntoItems } from '@/lib/analyze';
+import type { Blob2 } from '@/lib/ml';
 import { dialog } from '@/lib/dialog';
 
 type Params = { parentId?: string; parentKind?: string; mode?: 'camera' | 'library' };
@@ -56,6 +57,11 @@ export default function CaptureScreen() {
   const [savedCount, setSavedCount] = useState(0);
   const parentNameRef = useRef<string | undefined>(undefined);
   const nameTouched = useRef(false);
+  const kindTouched = useRef(false);
+  const parentKindRef = useRef<NodeKind | null>(parentKind);
+  const [objects, setObjects] = useState<Blob2[]>([]);
+  const [kindNote, setKindNote] = useState<string | null>(null);
+  const [splitting, setSplitting] = useState<string | null>(null);
   const runId = useRef(0);
 
   useEffect(() => {
@@ -71,7 +77,11 @@ export default function CaptureScreen() {
     setSuggestNote(null);
     setSuggesting(false);
     nameTouched.current = false;
-  }, []);
+    kindTouched.current = false;
+    setObjects([]);
+    setKindNote(null);
+    setKind(defaultChildKind(parentKind));
+  }, [parentKind]);
 
   const startSuggest = useCallback(async (uri: string) => {
     const mine = ++runId.current;
@@ -82,18 +92,23 @@ export default function CaptureScreen() {
     }
     setSuggesting(true);
     setSuggestNote(null);
+    setObjects([]);
     try {
-      const s = await suggestName(uri, { parentName: parentNameRef.current, kind });
+      const a = await analyzePhoto(uri, parentKindRef.current);
       if (mine !== runId.current) return;
-      if (s.name && !nameTouched.current) setName(s.name);
-      if (s.tags.length) setTags(s.tags);
-    } catch (e) {
+      if (a.name && !nameTouched.current) setName(a.name);
+      if (!kindTouched.current) setKind(a.kind);
+      setKindNote(a.kindSource === 'detected' ? `Looks like ${KIND_LABEL[a.kind].toLowerCase()}` : null);
+      if (a.tags.length) setTags(a.tags);
+      setObjects(a.objects);
+      if (!a.name) setSuggestNote('Not sure what this is. Type a name instead.');
+    } catch {
       if (mine !== runId.current) return;
-      setSuggestNote(e instanceof SuggestUnavailable ? e.message : 'Could not suggest a name. Type one instead.');
+      setSuggestNote('Could not suggest a name. Type one instead.');
     } finally {
       if (mine === runId.current) setSuggesting(false);
     }
-  }, [kind]);
+  }, []);
 
   const onPhoto = useCallback(
     (uri: string) => {
@@ -226,9 +241,37 @@ export default function CaptureScreen() {
 
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {NODE_KINDS.map((k) => (
-                <Chip key={k} label={KIND_LABEL[k]} selected={kind === k} onPress={() => setKind(k)} />
+                <Chip key={k} label={KIND_LABEL[k]} selected={kind === k} onPress={() => { kindTouched.current = true; setKindNote(null); setKind(k); }} />
               ))}
             </View>
+
+            {kindNote ? <ThemedText themeColor="textSecondary" type="small">{kindNote}. Tap another type to change it.</ThemedText> : null}
+
+            {objects.length >= 2 ? (
+              <View style={{ gap: 8, padding: 14, borderRadius: 16, backgroundColor: theme.backgroundElement }}>
+                <ThemedText type="smallBold">{objects.length} separate things spotted</ThemedText>
+                <ThemedText themeColor="textSecondary" type="small">Make one item for each, with its own name and cut-out.</ThemedText>
+                <Button
+                  title={splitting ?? `Split into ${objects.length} items`}
+                  icon="square.on.square"
+                  disabled={!!splitting || saving}
+                  onPress={async () => {
+                    if (!photoUri || splitting) return;
+                    setSplitting('Working…');
+                    try {
+                      const n = await splitIntoItems(photoUri, objects, parentId, (d, t) => setSplitting(`Naming ${d} of ${t}…`));
+                      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+                      setSplitting(null);
+                      setSavedCount((c) => c + n);
+                      router.back();
+                    } catch (e) {
+                      setSplitting(null);
+                      dialog('Could not split', e instanceof Error ? e.message : String(e));
+                    }
+                  }}
+                />
+              </View>
+            ) : null}
 
             {kind === 'item' ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>

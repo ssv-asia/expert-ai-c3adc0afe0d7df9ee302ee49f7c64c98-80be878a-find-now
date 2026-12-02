@@ -7,6 +7,8 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Colors } from '@/constants/theme';
 import { getDb } from '@/db';
 import { DialogHost } from '@/lib/dialog';
+import { countNodes } from '@/db/nodes';
+import { maybeLoadDemoFromUrl } from '@/lib/demo';
 import { requestPersistentStorage } from '@/lib/settings';
 
 export default function RootLayout() {
@@ -16,6 +18,7 @@ export default function RootLayout() {
 
   useEffect(() => {
     getDb()
+      .then(() => maybeLoadDemoFromUrl(async () => (await countNodes()) === 0))
       .then(() => {
         setReady(true);
         requestPersistentStorage();

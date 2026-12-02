@@ -2,6 +2,7 @@ import * as Crypto from 'expo-crypto';
 
 import { deletePhotoFile } from '@/lib/photos';
 
+import { getMeId, logEvent } from './activity';
 import { assignCodeWith } from './codes';
 import { getDb, notifyDataChanged } from './index';
 import type { NodeInput, NodeRow, NodeWithCount } from './types';
@@ -143,8 +144,8 @@ export async function createNode(input: NodeInput, opts: { id?: string; silent?:
   );
   const sort = (next?.m ?? -1) + 1;
   await db.runAsync(
-    `INSERT INTO nodes(id, parent_id, kind, name, notes, photo_uri, cutout_uri, qty, sort, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO nodes(id, parent_id, kind, name, notes, photo_uri, cutout_uri, qty, sort, created_at, updated_at, last_seen_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       input.parent_id,
@@ -157,8 +158,10 @@ export async function createNode(input: NodeInput, opts: { id?: string; silent?:
       sort,
       now,
       now,
+      now,
     ],
   );
+  await logEvent(id, 'created', null, now);
   if (input.tags?.length) {
     for (const tag of Array.from(new Set(input.tags.map(normalizeTag).filter(Boolean)))) {
       await db.runAsync('INSERT OR IGNORE INTO tags(node_id, tag) VALUES (?, ?)', [id, tag]);
@@ -169,7 +172,7 @@ export async function createNode(input: NodeInput, opts: { id?: string; silent?:
   return (await getNode(id))!;
 }
 
-export type NodePatch = Partial<Pick<NodeRow, 'kind' | 'name' | 'notes' | 'photo_uri' | 'cutout_uri' | 'qty'>>;
+export type NodePatch = Partial<Pick<NodeRow, 'kind' | 'name' | 'notes' | 'photo_uri' | 'cutout_uri' | 'qty' | 'expires_at'>>;
 
 export async function updateNode(id: string, patch: NodePatch) {
   const db = await getDb();
@@ -216,12 +219,17 @@ export async function moveNode(id: string, newParentId: string | null) {
     `SELECT MAX(sort) AS m FROM nodes WHERE ${newParentId === null ? 'parent_id IS NULL' : 'parent_id = ?'}`,
     newParentId === null ? [] : [newParentId],
   );
-  await db.runAsync('UPDATE nodes SET parent_id = ?, sort = ?, updated_at = ? WHERE id = ?', [
+  const dest = newParentId ? (await getNode(newParentId))?.name ?? 'a new place' : 'top level';
+  const now = Date.now();
+  await db.runAsync('UPDATE nodes SET parent_id = ?, sort = ?, updated_at = ?, last_seen_at = ?, last_seen_by = ? WHERE id = ?', [
     newParentId,
     (next?.m ?? -1) + 1,
-    Date.now(),
+    now,
+    now,
+    getMeId(),
     id,
   ]);
+  await logEvent(id, 'moved', { to: dest }, now);
   notifyDataChanged();
 }
 
@@ -250,6 +258,7 @@ export async function wipeAll() {
   }
   await db.withTransactionAsync(async () => {
     await db.runAsync('DELETE FROM tags');
+    await db.runAsync('DELETE FROM events');
     await db.runAsync('DELETE FROM field_values');
     await db.runAsync('DELETE FROM field_defs');
     await db.runAsync('DELETE FROM nodes');

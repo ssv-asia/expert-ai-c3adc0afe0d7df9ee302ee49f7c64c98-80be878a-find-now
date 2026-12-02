@@ -6,12 +6,14 @@ import { ScrollView, Text, View } from 'react-native';
 
 import { FloatingBar } from '@/components/floating-bar';
 import { NodeGrid, openNode } from '@/components/node-views';
+import { TrackingSection } from '@/components/tracking';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Chip, EmptyState, KindIcon, PressableScale, SectionHeader, SortButton, type SortMode } from '@/components/ui';
 import { useQuery } from '@/db';
 import { displayValue, getFieldValues, listFieldsForNode } from '@/db/fields';
 import { deleteNode, getChildTagCounts, getNode, getPath, getTags, listChildren, updateNode } from '@/db/nodes';
 import { KIND_LABEL } from '@/db/types';
+import { Fonts } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { showAddMenu } from '@/lib/add-menu';
 import { shareInventoryCsv, shareInventoryJson } from '@/lib/exchange';
@@ -132,9 +134,9 @@ export default function NodeDetail() {
           ) : null}
 
           {node.code ? (
-            <ThemedText style={{ fontSize: 40, lineHeight: 46, fontWeight: '800', letterSpacing: 1 }}>{node.code}</ThemedText>
+            <ThemedText themeColor="textSecondary" style={{ fontSize: 14, fontWeight: '700', letterSpacing: 1.4 }}>{node.code}</ThemedText>
           ) : null}
-          <ThemedText style={{ fontSize: node.code ? 22 : 32, lineHeight: node.code ? 28 : 38, fontWeight: node.code ? '600' : '800' }}>
+          <ThemedText style={{ fontFamily: Fonts.serif, fontSize: node.code ? 34 : 42, lineHeight: node.code ? 38 : 46, fontWeight: '400', letterSpacing: -0.3 }}>
             {node.name || 'Untitled'}
           </ThemedText>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -210,6 +212,8 @@ export default function NodeDetail() {
           <Action icon="square.and.arrow.up" label="Share" onPress={shareMenu} />
           <Action icon="trash" label="Delete" danger onPress={confirmDelete} />
         </View>
+
+        <TrackingSection node={node} />
 
         <SectionHeader
           title={allChildren && allChildren.length > 0 ? `Inside · ${allChildren.length}` : 'Inside'}

@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, View, type ScrollViewProps } from 'react-native
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 /** Tab screen scaffold: large title, safe-area aware, room for the tab bar. */
@@ -41,5 +41,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingBottom: 12,
   },
-  title: { fontSize: 32, lineHeight: 38, fontWeight: '800', letterSpacing: 1.2 },
+  title: { fontFamily: Fonts.serif, fontSize: 44, lineHeight: 50, fontWeight: '400', letterSpacing: -0.5 },
 });

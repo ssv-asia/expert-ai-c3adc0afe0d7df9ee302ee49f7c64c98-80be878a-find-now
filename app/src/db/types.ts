@@ -22,6 +22,16 @@ export function defaultChildKind(parent: NodeKind | null): NodeKind {
   }
 }
 
+export const NODE_STATUSES = ['active', 'lent', 'moved', 'expired', 'gone'] as const;
+export type NodeStatus = (typeof NODE_STATUSES)[number];
+export const STATUS_LABEL: Record<NodeStatus, string> = {
+  active: 'Here',
+  lent: 'Lent out',
+  moved: 'Moved',
+  expired: 'Expired',
+  gone: 'Used up / gone',
+};
+
 export type NodeRow = {
   id: string;
   parent_id: string | null;
@@ -35,6 +45,10 @@ export type NodeRow = {
   /** Short label like A05, auto-assigned to boxes. */
   code: string | null;
   sort: number;
+  status: NodeStatus;
+  last_seen_at: number | null;
+  last_seen_by: string | null;
+  expires_at: number | null;
   created_at: number;
   updated_at: number;
   deleted_at: number | null;

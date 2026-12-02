@@ -20,7 +20,7 @@ const ok = (c, m) => { console.log(c ? 'PASS' : 'FAIL', m); if (!c) process.exit
   const settle = (ms = 900) => page.waitForTimeout(ms);
 
   await page.goto(url);
-  await page.getByText('Start with a room').waitFor({ timeout: 30000 });
+  await page.getByText('Take a photo to begin').waitFor({ timeout: 30000 });
 
   // opt in
   await page.getByText('Settings', { exact: true }).first().click(); await settle();

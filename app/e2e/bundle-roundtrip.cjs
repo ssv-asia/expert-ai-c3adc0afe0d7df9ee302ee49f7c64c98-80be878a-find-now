@@ -35,7 +35,7 @@ fs.writeFileSync(seedPath, JSON.stringify(seed));
   };
 
   await page.goto(url);
-  await page.getByText('Start with a room').waitFor({ timeout: 30000 });
+  await page.getByText('Take a photo to begin').waitFor({ timeout: 30000 });
   await page.getByText('Settings', { exact: true }).first().click();
   ok((await importFile(seedPath)).includes('3'), 'v1 text file imports (3 entries)');
 

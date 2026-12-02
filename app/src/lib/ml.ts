@@ -11,3 +11,16 @@ export async function classifyLocal(_url: string): Promise<{ name: string; confi
 export async function cutoutForPhoto(_photoRel: string): Promise<string | null> {
   return null;
 }
+
+export type Guess = { name: string; label: string; p: number };
+export type Blob2 = { x: number; y: number; w: number; h: number; area: number };
+export async function classifyTopK(_url: string, _k = 5): Promise<Guess[]> {
+  return [];
+}
+export async function findObjects(_url: string): Promise<{ blobs: Blob2[]; coverage: number }> {
+  return { blobs: [], coverage: 0 };
+}
+/** A cropped region of the picture. */
+export async function cropToBlob(_url: string, _box: { x: number; y: number; w: number; h: number }): Promise<Blob> {
+  throw new Error('Not available on this device yet.');
+}

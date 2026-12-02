@@ -1,0 +1,577 @@
+[
+ {
+  "slug": "office",
+  "kind": "room",
+  "parent": null,
+  "name": "Home Office",
+  "created": 420,
+  "edited": 3,
+  "seen": 3,
+  "tags": [
+   "work"
+  ]
+ },
+ {
+  "slug": "kitchen",
+  "kind": "room",
+  "parent": null,
+  "name": "Kitchen",
+  "created": 418,
+  "edited": 9,
+  "seen": 2,
+  "tags": [
+   "food"
+  ]
+ },
+ {
+  "slug": "garage",
+  "kind": "room",
+  "parent": null,
+  "name": "Garage",
+  "created": 410,
+  "edited": 21,
+  "seen": 40,
+  "tags": [
+   "tools"
+  ]
+ },
+ {
+  "slug": "bedroom",
+  "kind": "room",
+  "parent": null,
+  "name": "Bedroom",
+  "created": 400,
+  "edited": 14,
+  "seen": 8
+ },
+ {
+  "slug": "desk",
+  "kind": "furniture",
+  "parent": "office",
+  "name": "Standing Desk",
+  "created": 419,
+  "edited": 30,
+  "seen": 3
+ },
+ {
+  "slug": "shelf",
+  "kind": "furniture",
+  "parent": "office",
+  "name": "Bookshelf",
+  "created": 419,
+  "edited": 60,
+  "seen": 12
+ },
+ {
+  "slug": "pantry",
+  "kind": "furniture",
+  "parent": "kitchen",
+  "name": "Pantry Cupboard",
+  "created": 417,
+  "edited": 9,
+  "seen": 2
+ },
+ {
+  "slug": "workbench",
+  "kind": "furniture",
+  "parent": "garage",
+  "name": "Workbench",
+  "created": 409,
+  "edited": 40,
+  "seen": 40
+ },
+ {
+  "slug": "garageshelf",
+  "kind": "furniture",
+  "parent": "garage",
+  "name": "Steel Shelving",
+  "created": 409,
+  "edited": 70,
+  "seen": 60
+ },
+ {
+  "slug": "wardrobe",
+  "kind": "furniture",
+  "parent": "bedroom",
+  "name": "Wardrobe",
+  "created": 399,
+  "edited": 14,
+  "seen": 8
+ },
+ {
+  "slug": "camerabox",
+  "kind": "container",
+  "parent": "desk",
+  "name": "Camera Gear",
+  "created": 380,
+  "edited": 6,
+  "seen": 6,
+  "tags": [
+   "photo"
+  ]
+ },
+ {
+  "slug": "cables",
+  "kind": "container",
+  "parent": "shelf",
+  "name": "Cables & Chargers",
+  "created": 300,
+  "edited": 12,
+  "seen": 12,
+  "tags": [
+   "tech"
+  ]
+ },
+ {
+  "slug": "baking",
+  "kind": "container",
+  "parent": "pantry",
+  "name": "Baking & Spices",
+  "created": 250,
+  "edited": 9,
+  "seen": 9,
+  "tags": [
+   "food"
+  ]
+ },
+ {
+  "slug": "tools",
+  "kind": "container",
+  "parent": "workbench",
+  "name": "Power Tools",
+  "created": 390,
+  "edited": 21,
+  "seen": 40,
+  "tags": [
+   "tools"
+  ]
+ },
+ {
+  "slug": "camping",
+  "kind": "container",
+  "parent": "garageshelf",
+  "name": "Camping Bag",
+  "created": 200,
+  "edited": 70,
+  "seen": 60,
+  "tags": [
+   "outdoor"
+  ]
+ },
+ {
+  "slug": "winter",
+  "kind": "container",
+  "parent": "wardrobe",
+  "name": "Winter Clothes",
+  "created": 150,
+  "edited": 14,
+  "seen": 8,
+  "tags": [
+   "clothes"
+  ]
+ },
+ {
+  "slug": "travel",
+  "kind": "container",
+  "parent": "wardrobe",
+  "name": "Travel Backpack",
+  "created": 120,
+  "edited": 45,
+  "seen": 45,
+  "tags": [
+   "travel"
+  ]
+ },
+ {
+  "slug": "osmo",
+  "kind": "item",
+  "parent": "camerabox",
+  "name": "DJI Osmo Action 4",
+  "created": 360,
+  "edited": 6,
+  "seen": 6,
+  "tags": [
+   "camera",
+   "dji"
+  ],
+  "qty": 1
+ },
+ {
+  "slug": "tripod",
+  "kind": "item",
+  "parent": "camerabox",
+  "name": "Travel Tripod",
+  "created": 340,
+  "edited": 50,
+  "seen": 50,
+  "tags": [
+   "camera"
+  ]
+ },
+ {
+  "slug": "sd",
+  "kind": "item",
+  "parent": "camerabox",
+  "name": "SD Cards",
+  "created": 330,
+  "edited": 30,
+  "seen": 30,
+  "tags": [
+   "camera"
+  ],
+  "qty": 6
+ },
+ {
+  "slug": "lamp",
+  "kind": "item",
+  "parent": "shelf",
+  "name": "Desk Lamp",
+  "created": 280,
+  "edited": 90,
+  "seen": 12,
+  "tags": [
+   "home"
+  ]
+ },
+ {
+  "slug": "book1",
+  "kind": "item",
+  "parent": "shelf",
+  "name": "Design Book",
+  "created": 270,
+  "edited": 60,
+  "seen": 12,
+  "tags": [
+   "books"
+  ]
+ },
+ {
+  "slug": "book2",
+  "kind": "item",
+  "parent": "shelf",
+  "name": "Field Guide",
+  "created": 265,
+  "edited": 100,
+  "seen": 80,
+  "tags": [
+   "books"
+  ]
+ },
+ {
+  "slug": "headphones",
+  "kind": "item",
+  "parent": "cables",
+  "name": "Wireless Headphones",
+  "created": 290,
+  "edited": 12,
+  "seen": 12,
+  "tags": [
+   "tech",
+   "audio"
+  ]
+ },
+ {
+  "slug": "powerbank",
+  "kind": "item",
+  "parent": "cables",
+  "name": "Power Bank",
+  "created": 250,
+  "edited": 40,
+  "seen": 12,
+  "tags": [
+   "tech"
+  ]
+ },
+ {
+  "slug": "cable",
+  "kind": "item",
+  "parent": "cables",
+  "name": "USB-C Cable",
+  "created": 240,
+  "edited": 80,
+  "seen": 12,
+  "tags": [
+   "tech"
+  ],
+  "qty": 3
+ },
+ {
+  "slug": "laptop",
+  "kind": "item",
+  "parent": "desk",
+  "name": "Laptop",
+  "created": 410,
+  "edited": 3,
+  "seen": 3,
+  "tags": [
+   "tech",
+   "work"
+  ]
+ },
+ {
+  "slug": "plant",
+  "kind": "item",
+  "parent": "desk",
+  "name": "Desk Plant",
+  "created": 200,
+  "edited": 100,
+  "seen": 3,
+  "tags": [
+   "home"
+  ]
+ },
+ {
+  "slug": "mug",
+  "kind": "item",
+  "parent": "pantry",
+  "name": "Blue Mug",
+  "created": 230,
+  "edited": 130,
+  "seen": 2,
+  "tags": [
+   "kitchen"
+  ],
+  "qty": 4
+ },
+ {
+  "slug": "spice1",
+  "kind": "item",
+  "parent": "baking",
+  "name": "Chili Powder",
+  "created": 240,
+  "edited": 9,
+  "seen": 9,
+  "tags": [
+   "food"
+  ],
+  "expires": -12
+ },
+ {
+  "slug": "spice2",
+  "kind": "item",
+  "parent": "baking",
+  "name": "Smoked Paprika",
+  "created": 240,
+  "edited": 9,
+  "seen": 9,
+  "tags": [
+   "food"
+  ],
+  "expires": 9
+ },
+ {
+  "slug": "oil",
+  "kind": "item",
+  "parent": "baking",
+  "name": "Olive Oil",
+  "created": 200,
+  "edited": 30,
+  "seen": 9,
+  "tags": [
+   "food"
+  ],
+  "expires": 85
+ },
+ {
+  "slug": "coffee",
+  "kind": "item",
+  "parent": "pantry",
+  "name": "Coffee Beans",
+  "created": 60,
+  "edited": 2,
+  "seen": 2,
+  "tags": [
+   "food"
+  ],
+  "expires": 24
+ },
+ {
+  "slug": "flour",
+  "kind": "item",
+  "parent": "baking",
+  "name": "Plain Flour",
+  "created": 180,
+  "edited": 60,
+  "seen": 9,
+  "tags": [
+   "food"
+  ],
+  "expires": 140
+ },
+ {
+  "slug": "drill",
+  "kind": "item",
+  "parent": "tools",
+  "name": "Cordless Drill",
+  "created": 385,
+  "edited": 21,
+  "seen": 40,
+  "tags": [
+   "tools"
+  ],
+  "status": "lent",
+  "note": "Lent to Sam"
+ },
+ {
+  "slug": "tape",
+  "kind": "item",
+  "parent": "tools",
+  "name": "Tape Measure",
+  "created": 380,
+  "edited": 100,
+  "seen": 40,
+  "tags": [
+   "tools"
+  ]
+ },
+ {
+  "slug": "hammer",
+  "kind": "item",
+  "parent": "tools",
+  "name": "Claw Hammer",
+  "created": 380,
+  "edited": 100,
+  "seen": 40,
+  "tags": [
+   "tools"
+  ]
+ },
+ {
+  "slug": "screwdriver",
+  "kind": "item",
+  "parent": "tools",
+  "name": "Screwdriver Set",
+  "created": 375,
+  "edited": 120,
+  "seen": 40,
+  "tags": [
+   "tools"
+  ]
+ },
+ {
+  "slug": "flashlight",
+  "kind": "item",
+  "parent": "workbench",
+  "name": "Flashlight",
+  "created": 300,
+  "edited": 70,
+  "seen": 40,
+  "tags": [
+   "tools"
+  ],
+  "status": "moved"
+ },
+ {
+  "slug": "tent",
+  "kind": "item",
+  "parent": "camping",
+  "name": "Two-Person Tent",
+  "created": 190,
+  "edited": 70,
+  "seen": 60,
+  "tags": [
+   "outdoor"
+  ]
+ },
+ {
+  "slug": "sleeping",
+  "kind": "item",
+  "parent": "camping",
+  "name": "Sleeping Bag",
+  "created": 190,
+  "edited": 70,
+  "seen": 60,
+  "tags": [
+   "outdoor"
+  ]
+ },
+ {
+  "slug": "headlamp",
+  "kind": "item",
+  "parent": "camping",
+  "name": "Headlamp",
+  "created": 188,
+  "edited": 70,
+  "seen": 60,
+  "tags": [
+   "outdoor"
+  ]
+ },
+ {
+  "slug": "boots",
+  "kind": "item",
+  "parent": "garageshelf",
+  "name": "Hiking Boots",
+  "created": 185,
+  "edited": 70,
+  "seen": 60,
+  "tags": [
+   "outdoor",
+   "clothes"
+  ]
+ },
+ {
+  "slug": "jacket",
+  "kind": "item",
+  "parent": "winter",
+  "name": "Winter Jacket",
+  "created": 140,
+  "edited": 14,
+  "seen": 8,
+  "tags": [
+   "clothes"
+  ]
+ },
+ {
+  "slug": "scarf",
+  "kind": "item",
+  "parent": "winter",
+  "name": "Wool Scarf",
+  "created": 140,
+  "edited": 14,
+  "seen": 8,
+  "tags": [
+   "clothes"
+  ]
+ },
+ {
+  "slug": "passport",
+  "kind": "item",
+  "parent": "travel",
+  "name": "Passport",
+  "created": 110,
+  "edited": 45,
+  "seen": 45,
+  "tags": [
+   "travel",
+   "documents"
+  ],
+  "expires": 420
+ },
+ {
+  "slug": "watch",
+  "kind": "item",
+  "parent": "travel",
+  "name": "Smart Watch",
+  "created": 100,
+  "edited": 45,
+  "seen": 45,
+  "tags": [
+   "tech",
+   "travel"
+  ]
+ },
+ {
+  "slug": "vase",
+  "kind": "item",
+  "parent": "wardrobe",
+  "name": "Ceramic Vase",
+  "created": 60,
+  "edited": 60,
+  "seen": 60,
+  "tags": [
+   "home"
+  ],
+  "status": "gone"
+ }
+]

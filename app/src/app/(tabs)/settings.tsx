@@ -1,12 +1,13 @@
 import { router } from 'expo-router';
 import { SymbolView, type SFSymbol } from '@/components/icon';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Switch, Text, View } from 'react-native';
+import { Switch, Text, TextInput, View } from 'react-native';
 
 import { TabScreen } from '@/components/screen';
 import { PressableScale, SectionHeader } from '@/components/ui';
 import { ThemedText } from '@/components/themed-text';
 import { Radius } from '@/constants/theme';
+import { addPerson, getMeId, listPeople, removePerson, setMeId } from '@/db/activity';
 import { countNodes, wipeAll } from '@/db/nodes';
 import { useQuery } from '@/db';
 import { useTheme } from '@/hooks/use-theme';
@@ -14,6 +15,7 @@ import { exportBackupZip, importBackupFile } from '@/lib/bundle';
 import { shareInventoryCsv, shareInventoryJson } from '@/lib/exchange';
 import { getLastBackup, getLocalAi, requestPersistentStorage, setLocalAi } from '@/lib/settings';
 import { dialog } from '@/lib/dialog';
+import { demoSupported, loadDemo } from '@/lib/demo';
 import { localMlSupported } from '@/lib/ml';
 
 function Row({
@@ -78,6 +80,14 @@ export default function SettingsScreen() {
   const [lastBackup, setLastBackupState] = useState<number | null>(null);
   const [persisted, setPersisted] = useState<boolean | null>(null);
   const [localAi, setLocalAiState] = useState(true);
+  const [personDraft, setPersonDraft] = useState('');
+  const { data: people } = useQuery(() => listPeople(), []);
+  const theme = useTheme();
+  const addDraftPerson = useCallback(async () => {
+    if (!personDraft.trim()) return;
+    await addPerson(personDraft);
+    setPersonDraft('');
+  }, [personDraft]);
 
   useEffect(() => {
     getLastBackup().then(setLastBackupState);
@@ -99,7 +109,7 @@ export default function SettingsScreen() {
   }, [busy]);
 
   return (
-    <TabScreen title="SETTINGS">
+    <TabScreen title="Settings">
       {localMlSupported ? (
         <>
           <SectionHeader title="On-device smart features" />
@@ -121,6 +131,41 @@ export default function SettingsScreen() {
           </Group>
         </>
       ) : null}
+
+      <SectionHeader title="People" />
+      <Group>
+        {(people ?? []).map((p) => (
+          <Row
+            key={p.id}
+            icon="person"
+            title={p.name}
+            subtitle={getMeId() === p.id ? 'This is you. Your checks are signed with this name.' : 'Tap to make this you on this device. Long names are fine.'}
+            onPress={() => setMeId(p.id)}
+            right={
+              <PressableScale onPress={() => dialog(`Remove ${p.name}?`, 'Past history keeps working.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Remove', style: 'destructive', onPress: () => removePerson(p.id) }])} accessibilityLabel={`Remove ${p.name}`}>
+                <SymbolView name="xmark.circle.fill" size={20} tintColor={theme.textSecondary} />
+              </PressableScale>
+            }
+          />
+        ))}
+        <View style={{ flexDirection: 'row', gap: 10, padding: 12, alignItems: 'center' }}>
+          <TextInput
+            value={personDraft}
+            onChangeText={setPersonDraft}
+            placeholder={(people ?? []).length ? 'Add another person' : 'Your name, to sign what you check'}
+            placeholderTextColor={theme.textSecondary}
+            accessibilityLabel="Person name"
+            onSubmitEditing={addDraftPerson}
+            style={{ flex: 1, height: 42, borderRadius: 12, paddingHorizontal: 12, fontSize: 16, color: theme.text, backgroundColor: theme.backgroundSelected, outlineStyle: 'none' } as any}
+          />
+          <PressableScale onPress={addDraftPerson} disabled={!personDraft.trim()} style={{ backgroundColor: theme.accent, paddingHorizontal: 16, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', opacity: personDraft.trim() ? 1 : 0.4 }}>
+            <Text style={{ color: theme.onAccent, fontWeight: '700' }}>Add</Text>
+          </PressableScale>
+        </View>
+        <ThemedText themeColor="textSecondary" type="small" style={{ paddingHorizontal: 14, paddingBottom: 12 }}>
+          Everyone you add is recorded in each item&apos;s history. Sharing one inventory live across phones needs an online service and is not switched on yet; for now, pass the backup file around.
+        </ThemedText>
+      </Group>
 
       <SectionHeader title="Backup & share" />
       <Group>
@@ -182,6 +227,25 @@ export default function SettingsScreen() {
                 persisted
                   ? 'Your data lives on this device only.'
                   : 'Safari can clear unused sites after about a week. Add Find Now to your Home Screen and back up regularly.'
+              }
+            />
+          </Group>
+        </>
+      ) : null}
+
+      {demoSupported ? (
+        <>
+          <SectionHeader title="Try it full" />
+          <Group>
+            <Row
+              icon="sparkles"
+              title="Load the demo library"
+              subtitle="See the app the way a long-time user does: areas, boxes, items, history and people. Replaces what is here, so back up first."
+              onPress={() =>
+                dialog('Replace your library with the demo?', 'Everything currently in Find Now on this device will be removed.', [
+                  { text: 'Cancel', style: 'cancel' },
+                  { text: 'Load demo', style: 'destructive', onPress: () => run('Demo', async () => { await loadDemo(); router.navigate('/'); }) },
+                ])
               }
             />
           </Group>
