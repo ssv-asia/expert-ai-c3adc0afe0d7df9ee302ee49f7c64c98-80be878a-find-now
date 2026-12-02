@@ -31,6 +31,11 @@ type ExportNode = {
   photo_b64?: string;
   /** Path of the photo file inside a backup zip (v2 bundle). */
   photo?: string;
+  /** Path of the cut-out PNG inside a backup zip. */
+  cutout?: string;
+  status?: string;
+  last_seen_at?: number | null;
+  expires_at?: number | null;
 };
 
 export type ExportNode_ = ExportNode;
@@ -78,6 +83,9 @@ export async function collectExport(rootId: string | null): Promise<{ title: str
     sort: n.sort,
     created_at: n.created_at,
     updated_at: n.updated_at,
+    status: n.status,
+    last_seen_at: n.last_seen_at,
+    expires_at: n.expires_at,
     tags: tags.get(n.id) ?? [],
   }));
   const defs = rootId === null ? await listAllFields() : await listFieldsForNode(rootId);
@@ -171,6 +179,7 @@ export async function applyImport(
   data: ExportFile,
   parentId: string | null,
   photoFor: (n: ExportNode) => Promise<string | null>,
+  cutoutFor?: (n: ExportNode) => Promise<string | null>,
 ): Promise<number> {
   if (data.format !== FORMAT || !Array.isArray(data.nodes)) throw new Error('That is not a Find Now inventory file.');
 
@@ -192,6 +201,7 @@ export async function applyImport(
   for (const n of ordered) {
     const kind = (NODE_KINDS as readonly string[]).includes(n.kind) ? n.kind : 'item';
     const photo = await photoFor(n);
+    const cutout = cutoutFor ? await cutoutFor(n) : null;
     await createNode(
       {
         parent_id: n.parent_id && idMap.has(n.parent_id) ? idMap.get(n.parent_id)! : parentId,
@@ -200,10 +210,21 @@ export async function applyImport(
         notes: n.notes,
         qty: n.qty,
         photo_uri: photo,
+        cutout_uri: cutout,
         tags: n.tags ?? [],
       },
       { id: idMap.get(n.id)!, silent: true },
     );
+    // Keep the tracking state and original dates from the backup.
+    const db0 = await getDb();
+    await db0.runAsync('UPDATE nodes SET status = ?, last_seen_at = ?, expires_at = ?, created_at = ?, updated_at = ? WHERE id = ?', [
+      ['active', 'lent', 'moved', 'expired', 'gone'].includes(n.status ?? '') ? n.status! : 'active',
+      n.last_seen_at ?? n.updated_at ?? n.created_at,
+      n.expires_at ?? null,
+      n.created_at,
+      n.updated_at ?? n.created_at,
+      idMap.get(n.id)!,
+    ]);
     added += 1;
   }
   // Typed fields: find or create each field inside the place the node now lives in.

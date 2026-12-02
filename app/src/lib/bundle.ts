@@ -10,6 +10,7 @@ const README = `Find Now backup
 ================
 inventory.json   Your places, boxes and items as plain text (JSON). Open it in any text editor.
 photos/<id>.jpg  Your photos as ordinary image files. Each node's "photo" field points at one.
+photos/<id>-cutout.png  The background-removed picture of an item, where there is one.
 
 Import this file back through Find Now > Settings > Import. Nothing here needs Find Now to be readable.
 `;
@@ -28,6 +29,15 @@ export async function exportBackupZip(rootId: string | null): Promise<number> {
     if (!b64) continue;
     const path = `photos/${rows[i].id}.jpg`;
     nodes[i].photo = path;
+    files[path] = [b64ToBytes(b64), { level: 0 }];
+  }
+  for (let i = 0; i < rows.length; i++) {
+    const uri = rows[i].cutout_uri;
+    if (!uri) continue;
+    const b64 = await readPhotoBase64(uri);
+    if (!b64) continue;
+    const path = `photos/${rows[i].id}-cutout.png`;
+    nodes[i].cutout = path;
     files[path] = [b64ToBytes(b64), { level: 0 }];
   }
   const payload: ExportFile = { format: FORMAT, version: VERSION, exported_at: Date.now(), fields, nodes };
@@ -60,5 +70,8 @@ export async function importBackupFile(parentId: string | null): Promise<number>
     if (bytes) return writePhotoFromBase64(bytesToB64(bytes));
     if (n.photo_b64) return writePhotoFromBase64(n.photo_b64);
     return null;
+  }, async (n) => {
+    const bytes = n.cutout ? entries[n.cutout] : undefined;
+    return bytes ? writePhotoFromBase64(bytesToB64(bytes), 'png') : null;
   });
 }

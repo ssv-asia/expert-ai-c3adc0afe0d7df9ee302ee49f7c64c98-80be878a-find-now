@@ -98,12 +98,12 @@ export async function readPhotoBase64(rel: string): Promise<string | null> {
   return dataUrl.split(',')[1] ?? null;
 }
 
-export async function writePhotoFromBase64(b64: string): Promise<string> {
+export async function writePhotoFromBase64(b64: string, ext: 'jpg' | 'png' = 'jpg'): Promise<string> {
   const bin = atob(b64);
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  const rel = newRel();
-  await idbPut('photos', rel, new Blob([bytes], { type: 'image/jpeg' }));
+  const rel = newRel(ext);
+  await idbPut('photos', rel, new Blob([bytes], { type: ext === 'png' ? 'image/png' : 'image/jpeg' }));
   return rel;
 }
 

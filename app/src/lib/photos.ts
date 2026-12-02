@@ -60,8 +60,8 @@ export async function readPhotoBase64(rel: string): Promise<string | null> {
   }
 }
 
-export async function writePhotoFromBase64(b64: string): Promise<string> {
-  const rel = `${PHOTO_DIR}/${Crypto.randomUUID()}.jpg`;
+export async function writePhotoFromBase64(b64: string, ext: 'jpg' | 'png' = 'jpg'): Promise<string> {
+  const rel = `${PHOTO_DIR}/${Crypto.randomUUID()}.${ext}`;
   const dir = photosDir();
   const f = new File(dir, rel.split('/')[1]);
   f.create({ overwrite: true });
