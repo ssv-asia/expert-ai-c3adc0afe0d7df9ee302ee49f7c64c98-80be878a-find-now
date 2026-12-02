@@ -9,7 +9,7 @@ import { Radius, Spacing } from '@/constants/theme';
 import { pathLabel } from '@/db/nodes';
 import type { NodeRow, NodeWithCount } from '@/db/types';
 import { useTheme } from '@/hooks/use-theme';
-import { photoUrl } from '@/lib/photos';
+import { usePhotoUri } from '@/lib/photos';
 
 export const GRID_GAP = 14;
 export const GRID_PADDING = 16;
@@ -24,8 +24,8 @@ export function openNode(id: string) {
  */
 export function NodeTile({ node, width }: { node: NodeWithCount; width: number }) {
   const theme = useTheme();
-  const cut = photoUrl(node.cutout_uri);
-  const photo = photoUrl(node.photo_uri);
+  const cut = usePhotoUri(node.cutout_uri);
+  const photo = usePhotoUri(node.photo_uri);
   const hasChildren = node.child_count > 0;
   return (
     <PressableScale
@@ -81,7 +81,9 @@ export function NodeGrid({ nodes }: { nodes: NodeWithCount[] }) {
 
 export function Thumb({ node, size = 52 }: { node: NodeRow; size?: number }) {
   const theme = useTheme();
-  const uri = photoUrl(node.cutout_uri) ?? photoUrl(node.photo_uri);
+  const cutUri = usePhotoUri(node.cutout_uri);
+  const photoUri = usePhotoUri(node.photo_uri);
+  const uri = cutUri ?? photoUri;
   return (
     <View
       style={{

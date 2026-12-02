@@ -1,4 +1,4 @@
-import { SymbolView } from 'expo-symbols';
+import { SymbolView } from '@/components/icon';
 import React, { useState } from 'react';
 import { ScrollView, TextInput, View } from 'react-native';
 

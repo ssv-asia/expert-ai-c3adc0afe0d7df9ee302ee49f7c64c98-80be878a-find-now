@@ -4,6 +4,7 @@
   "main": "expo-router/entry",
   "dependencies": {
     "@expo/ui": "~58.1.0",
+    "@expo/vector-icons": "^15.1.1",
     "expo": "~58.1.1",
     "expo-build-properties": "~58.0.12",
     "expo-camera": "~58.0.14",
@@ -44,6 +45,7 @@
   },
   "devDependencies": {
     "@types/react": "~19.3.0",
+    "@types/sql.js": "^1.16.1",
     "eslint": "^9.39.5",
     "eslint-config-expo": "^58.0.4",
     "typescript": "~6.0.3"

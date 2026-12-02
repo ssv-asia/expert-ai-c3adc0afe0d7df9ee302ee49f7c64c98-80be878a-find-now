@@ -2,7 +2,7 @@ import * as Haptics from 'expo-haptics';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useFocusEffect } from 'expo-router';
 import React, { useCallback, useRef, useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { openNode } from '@/components/node-views';
 import { ThemedText } from '@/components/themed-text';
@@ -10,6 +10,7 @@ import { Button, EmptyState } from '@/components/ui';
 import { getNode } from '@/db/nodes';
 import { useTheme } from '@/hooks/use-theme';
 import { parseNodeQr } from '@/lib/qr';
+import { dialog } from '@/lib/dialog';
 
 export default function ScanScreen() {
   const theme = useTheme();
@@ -32,14 +33,14 @@ export default function ScanScreen() {
     const id = parseNodeQr(data);
     if (!id) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
-      Alert.alert('Not a Find Now label', 'This QR code was not made by Find Now.', [
+      dialog('Not a Find Now label', 'This QR code was not made by Find Now.', [
         { text: 'OK', onPress: () => (busy.current = false) },
       ]);
       return;
     }
     const node = await getNode(id);
     if (!node) {
-      Alert.alert('Not found', 'That label points to something that is not in this inventory.', [
+      dialog('Not found', 'That label points to something that is not in this inventory.', [
         { text: 'OK', onPress: () => (busy.current = false) },
       ]);
       return;

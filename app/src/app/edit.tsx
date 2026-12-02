@@ -1,16 +1,17 @@
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
+import { SymbolView } from '@/components/icon';
 import React, { useEffect, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Button, Chip, PressableScale } from '@/components/ui';
 import { createNode, getNode, getTags, normalizeTag, setTags as saveTags, updateNode } from '@/db/nodes';
 import { KIND_LABEL, NODE_KINDS, defaultChildKind, type NodeKind } from '@/db/types';
 import { useTheme } from '@/hooks/use-theme';
-import { deletePhotoFile, photoUrl, savePhoto } from '@/lib/photos';
+import { deletePhotoFile, savePhoto, usePhotoUri } from '@/lib/photos';
+import { dialog } from '@/lib/dialog';
 
 type Params = { id?: string; parentId?: string; parentKind?: string };
 
@@ -29,6 +30,7 @@ export default function EditScreen() {
   const [tags, setTags] = useState<string[]>([]);
   const [tagDraft, setTagDraft] = useState('');
   const [saving, setSaving] = useState(false);
+  const uri = usePhotoUri(photo);
 
   useEffect(() => {
     if (!id) return;
@@ -56,7 +58,7 @@ export default function EditScreen() {
     try {
       if (source === 'camera') {
         const p = await ImagePicker.requestCameraPermissionsAsync();
-        if (!p.granted) return Alert.alert('Camera access is off', 'Enable it in Settings to take a photo.');
+        if (!p.granted) return dialog('Camera access is off', 'Enable it in Settings to take a photo.');
       }
       const res =
         source === 'camera'
@@ -68,7 +70,7 @@ export default function EditScreen() {
       if (photo && photo !== oldPhoto) deletePhotoFile(photo);
       setPhoto(rel);
     } catch (e) {
-      Alert.alert('Photo failed', e instanceof Error ? e.message : String(e));
+      dialog('Photo failed', e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -102,7 +104,7 @@ export default function EditScreen() {
       }
       router.back();
     } catch (e) {
-      Alert.alert('Could not save', e instanceof Error ? e.message : String(e));
+      dialog('Could not save', e instanceof Error ? e.message : String(e));
     } finally {
       setSaving(false);
     }
@@ -118,7 +120,6 @@ export default function EditScreen() {
     paddingHorizontal: 14,
     minHeight: 48,
   } as const;
-  const uri = photoUrl(photo);
 
   return (
     <>

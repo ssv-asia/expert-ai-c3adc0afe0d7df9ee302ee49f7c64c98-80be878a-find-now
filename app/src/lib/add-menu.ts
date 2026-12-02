@@ -1,7 +1,8 @@
-import { ActionSheetIOS, Alert, Platform } from 'react-native';
+import { ActionSheetIOS, Platform } from 'react-native';
 import { router } from 'expo-router';
 
 import type { NodeKind } from '@/db/types';
+import { dialog } from '@/lib/dialog';
 
 /** Opens the "add something here" choices: photo, library, or manual entry. */
 export function showAddMenu(parentId: string | null, parentKind: NodeKind | null) {
@@ -20,7 +21,7 @@ export function showAddMenu(parentId: string | null, parentKind: NodeKind | null
       },
     );
   } else {
-    Alert.alert('Add', undefined, [
+    dialog('Add', undefined, [
       ...labels.map((text, i) => ({ text, onPress: () => go(choices[i]) })),
       { text: 'Cancel', style: 'cancel' as const },
     ]);

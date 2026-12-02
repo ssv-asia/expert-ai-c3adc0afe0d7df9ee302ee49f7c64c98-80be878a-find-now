@@ -1,16 +1,17 @@
-import * as SQLite from 'expo-sqlite';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
+import { openDb } from './open';
+import type { Db } from './open-types';
 
-export function getDb(): Promise<SQLite.SQLiteDatabase> {
+let dbPromise: Promise<Db> | null = null;
+
+export function getDb(): Promise<Db> {
   dbPromise ??= open();
   return dbPromise;
 }
 
 async function open() {
-  const db = await SQLite.openDatabaseAsync('findnow.db');
-  await db.execAsync('PRAGMA journal_mode = WAL;');
+  const db = await openDb();
   await migrate(db);
   return db;
 }
@@ -42,7 +43,7 @@ const MIGRATIONS: string[] = [
   `,
 ];
 
-async function migrate(db: SQLite.SQLiteDatabase) {
+async function migrate(db: Db) {
   const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
   let version = row?.user_version ?? 0;
   while (version < MIGRATIONS.length) {

@@ -1,13 +1,10 @@
 import * as Crypto from 'expo-crypto';
-import * as DocumentPicker from 'expo-document-picker';
-import { File, Paths } from 'expo-file-system';
-import * as Print from 'expo-print';
-import * as Sharing from 'expo-sharing';
 
 import { getAllNodes, getDescendants, getNode, getPath, createNode, pathLabel } from '@/db/nodes';
 import { getDb, notifyDataChanged } from '@/db';
 import { NODE_KINDS, type NodeKind, type NodeRow } from '@/db/types';
 
+import { pickTextFile, printHtml, shareTextFile, sharePdfFromHtml } from './files';
 import { readPhotoBase64, writePhotoFromBase64 } from './photos';
 import { nodeQrPayload, qrSvg } from './qr';
 
@@ -45,14 +42,7 @@ function safeName(s: string) {
   return (s || 'Find Now').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').slice(0, 40) || 'Find-Now';
 }
 
-async function writeAndShare(fileName: string, contents: string, mimeType: string, uti: string) {
-  const file = new File(Paths.cache, fileName);
-  if (file.exists) file.delete();
-  file.create();
-  file.write(contents);
-  if (!(await Sharing.isAvailableAsync())) throw new Error('Sharing is not available on this device.');
-  await Sharing.shareAsync(file.uri, { mimeType, UTI: uti, dialogTitle: fileName });
-}
+const writeAndShare = shareTextFile;
 
 /** Share a whole inventory (rootId null) or one box/room with everything inside it. */
 export async function shareInventoryJson(rootId: string | null, includePhotos: boolean) {
@@ -136,12 +126,8 @@ export async function shareInventoryCsv(rootId: string | null) {
 
 /** Pick a .findnow.json file and import it under `parentId` (null = top level). Returns how many nodes were added. */
 export async function importInventoryJson(parentId: string | null): Promise<number> {
-  const res = await DocumentPicker.getDocumentAsync({
-    type: ['application/json', 'public.json', '*/*'],
-    copyToCacheDirectory: true,
-  });
-  if (res.canceled || !res.assets?.[0]) return 0;
-  const text = await new File(res.assets[0].uri).text();
+  const text = await pickTextFile();
+  if (text === null) return 0;
   let data: ExportFile;
   try {
     data = JSON.parse(text) as ExportFile;
@@ -167,7 +153,7 @@ export async function importInventoryJson(parentId: string | null): Promise<numb
   let added = 0;
   for (const n of ordered) {
     const kind = (NODE_KINDS as readonly string[]).includes(n.kind) ? n.kind : 'item';
-    const photo = n.photo_b64 ? writePhotoFromBase64(n.photo_b64) : null;
+    const photo = n.photo_b64 ? await writePhotoFromBase64(n.photo_b64) : null;
     await createNode(
       {
         parent_id: n.parent_id && idMap.has(n.parent_id) ? idMap.get(n.parent_id)! : parentId,
@@ -223,14 +209,11 @@ export function labelsHtml(labels: LabelSpec[]): string {
 }
 
 export async function printLabels(labels: LabelSpec[]) {
-  await Print.printAsync({ html: labelsHtml(labels) });
+  await printHtml(labelsHtml(labels));
 }
 
 export async function shareLabelsPdf(labels: LabelSpec[]) {
-  const { uri } = await Print.printToFileAsync({ html: labelsHtml(labels) });
-  if (await Sharing.isAvailableAsync()) {
-    await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf' });
-  }
+  await sharePdfFromHtml(labelsHtml(labels));
 }
 
 /** Label specs for a node and every container/furniture/room inside it. */

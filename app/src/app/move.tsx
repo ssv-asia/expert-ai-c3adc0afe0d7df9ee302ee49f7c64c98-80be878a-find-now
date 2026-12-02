@@ -1,7 +1,7 @@
 import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
+import { SymbolView } from '@/components/icon';
 import React, { useState } from 'react';
-import { Alert, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 
 import { Thumb } from '@/components/node-views';
 import { ThemedText } from '@/components/themed-text';
@@ -9,6 +9,7 @@ import { Button, PressableScale } from '@/components/ui';
 import { useQuery } from '@/db';
 import { getNode, getPath, listChildren, moveNode, pathLabel, subtreeIds } from '@/db/nodes';
 import { useTheme } from '@/hooks/use-theme';
+import { dialog } from '@/lib/dialog';
 
 /** Pick a destination by drilling down; "Move Here" confirms the current level. */
 export default function MoveScreen() {
@@ -29,7 +30,7 @@ export default function MoveScreen() {
       await moveNode(id, dest);
       router.back();
     } catch (e) {
-      Alert.alert('Cannot move', e instanceof Error ? e.message : String(e));
+      dialog('Cannot move', e instanceof Error ? e.message : String(e));
     }
   };
 

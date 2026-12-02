@@ -3,11 +3,10 @@ import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
+import { SymbolView } from '@/components/icon';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -26,6 +25,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { savePhoto } from '@/lib/photos';
 import { getAutoSuggest, getApiKey } from '@/lib/settings';
 import { suggestName, SuggestUnavailable } from '@/lib/suggest';
+import { dialog } from '@/lib/dialog';
 
 type Params = { parentId?: string; parentKind?: string; mode?: 'camera' | 'library' };
 
@@ -122,7 +122,7 @@ export default function CaptureScreen() {
       const pic = await camRef.current.takePictureAsync({ quality: 0.85 });
       if (pic?.uri) onPhoto(pic.uri);
     } catch (e) {
-      Alert.alert('Camera error', e instanceof Error ? e.message : String(e));
+      dialog('Camera error', e instanceof Error ? e.message : String(e));
     } finally {
       setShooting(false);
     }
@@ -150,7 +150,7 @@ export default function CaptureScreen() {
           router.back();
         }
       } catch (e) {
-        Alert.alert('Could not save', e instanceof Error ? e.message : String(e));
+        dialog('Could not save', e instanceof Error ? e.message : String(e));
       } finally {
         setSaving(false);
       }

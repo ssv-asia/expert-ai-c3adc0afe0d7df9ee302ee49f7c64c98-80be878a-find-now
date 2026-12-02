@@ -25,3 +25,12 @@ npx expo export --platform ios   # bundle check
 - `src/lib/` photos, QR, suggestions, export/import/print, settings
 - `src/components/` shared UI (press-scale tiles, chips, empty states)
 - `src/constants/theme.ts` design tokens
+
+## Web
+```bash
+npx expo start --web                              # dev server
+npx expo export --platform web --output-dir dist  # static build (works on GitHub Pages)
+```
+On web the database is SQLite compiled to WebAssembly (`sql.js`) saved to the browser's IndexedDB, and photos are stored there too. Install the site to the Home Screen so Safari is less likely to clear it. Cloud sync (planned) removes that risk entirely. See `e2e/web-smoke.cjs` for the browser smoke test.
+
+Deploying: `.github/workflows/deploy-web.yml` publishes to GitHub Pages on every push to `main`. One-time setup: repository Settings, Pages, Source = GitHub Actions. Free Pages needs a public repository. For a custom subdomain, add it under Settings, Pages, Custom domain.

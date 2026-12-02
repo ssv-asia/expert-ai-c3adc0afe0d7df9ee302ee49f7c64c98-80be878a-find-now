@@ -1,8 +1,8 @@
 import { Image } from 'expo-image';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { SymbolView, type SFSymbol } from 'expo-symbols';
+import { SymbolView, type SFSymbol } from '@/components/icon';
 import React, { useCallback } from 'react';
-import { Alert, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 
 import { NodeGrid, openNode } from '@/components/node-views';
 import { ThemedText } from '@/components/themed-text';
@@ -13,7 +13,8 @@ import { KIND_LABEL } from '@/db/types';
 import { useTheme } from '@/hooks/use-theme';
 import { showAddMenu } from '@/lib/add-menu';
 import { shareInventoryCsv, shareInventoryJson } from '@/lib/exchange';
-import { photoUrl } from '@/lib/photos';
+import { usePhotoUri } from '@/lib/photos';
+import { dialog } from '@/lib/dialog';
 
 function Action({ icon, label, onPress, danger }: { icon: SFSymbol; label: string; onPress: () => void; danger?: boolean }) {
   const theme = useTheme();
@@ -42,11 +43,13 @@ export default function NodeDetail() {
   const { data: path } = useQuery(() => getPath(id), [id]);
   const { data: children } = useQuery(() => listChildren(id), [id]);
   const { data: tags } = useQuery(() => getTags(id), [id]);
+  const cut = usePhotoUri(node?.cutout_uri);
+  const photo = usePhotoUri(node?.photo_uri);
 
   const confirmDelete = useCallback(() => {
     if (!node) return;
     const n = children?.length ?? 0;
-    Alert.alert(
+    dialog(
       `Delete “${node.name || 'Untitled'}”?`,
       n > 0 ? `This also deletes everything inside it (${n} directly inside).` : 'This cannot be undone.',
       [
@@ -65,9 +68,9 @@ export default function NodeDetail() {
 
   const shareMenu = useCallback(() => {
     if (!node) return;
-    Alert.alert('Share', `Send “${node.name || 'Untitled'}” and everything inside it.`, [
-      { text: 'Inventory file (with photos)', onPress: () => shareInventoryJson(node.id, true).catch((e) => Alert.alert('Share failed', String(e?.message ?? e))) },
-      { text: 'Spreadsheet (CSV)', onPress: () => shareInventoryCsv(node.id).catch((e) => Alert.alert('Share failed', String(e?.message ?? e))) },
+    dialog('Share', `Send “${node.name || 'Untitled'}” and everything inside it.`, [
+      { text: 'Inventory file (with photos)', onPress: () => shareInventoryJson(node.id, true).catch((e) => dialog('Share failed', String(e?.message ?? e))) },
+      { text: 'Spreadsheet (CSV)', onPress: () => shareInventoryCsv(node.id).catch((e) => dialog('Share failed', String(e?.message ?? e))) },
       { text: 'Cancel', style: 'cancel' },
     ]);
   }, [node]);
@@ -81,8 +84,6 @@ export default function NodeDetail() {
     );
   }
 
-  const cut = photoUrl(node.cutout_uri);
-  const photo = photoUrl(node.photo_uri);
   const ancestors = (path ?? []).slice(0, -1);
 
   return (

@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
-import { SymbolView, type SFSymbol } from 'expo-symbols';
+import { SymbolView, type SFSymbol } from '@/components/icon';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Switch, Text, TextInput, View } from 'react-native';
+import { Switch, Text, TextInput, View } from 'react-native';
 
 import { TabScreen } from '@/components/screen';
 import { PressableScale, SectionHeader } from '@/components/ui';
@@ -12,6 +12,7 @@ import { useQuery } from '@/db';
 import { useTheme } from '@/hooks/use-theme';
 import { importInventoryJson, shareInventoryCsv, shareInventoryJson } from '@/lib/exchange';
 import { getApiKey, getAutoSuggest, setApiKey, setAutoSuggest } from '@/lib/settings';
+import { dialog } from '@/lib/dialog';
 
 function Row({
   icon,
@@ -84,9 +85,9 @@ export default function SettingsScreen() {
     setBusy(true);
     try {
       const msg = await fn();
-      if (msg) Alert.alert(label, msg);
+      if (msg) dialog(label, msg);
     } catch (e) {
-      Alert.alert(`${label} failed`, e instanceof Error ? e.message : String(e));
+      dialog(`${label} failed`, e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
     }
@@ -201,7 +202,7 @@ export default function SettingsScreen() {
           title="Delete all data"
           danger
           onPress={() =>
-            Alert.alert('Delete everything?', 'This permanently removes all places, boxes, items and photos on this device.', [
+            dialog('Delete everything?', 'This permanently removes all places, boxes, items and photos on this device.', [
               { text: 'Cancel', style: 'cancel' },
               { text: 'Delete All', style: 'destructive', onPress: () => run('Delete', async () => { await wipeAll(); return 'All data removed.'; }) },
             ])

@@ -1,6 +1,6 @@
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import React, { useMemo, useState } from 'react';
-import { Alert, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 
 import { ThemedText } from '@/components/themed-text';
@@ -10,6 +10,7 @@ import { getNode } from '@/db/nodes';
 import { useTheme } from '@/hooks/use-theme';
 import { labelSpecFor, labelSpecsForSubtree, printLabels, shareLabelsPdf } from '@/lib/exchange';
 import { nodeQrPayload, qrSvg } from '@/lib/qr';
+import { dialog } from '@/lib/dialog';
 
 export default function LabelScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -26,7 +27,7 @@ export default function LabelScreen() {
     try {
       await fn();
     } catch (e) {
-      Alert.alert('Label failed', e instanceof Error ? e.message : String(e));
+      dialog('Label failed', e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
     }

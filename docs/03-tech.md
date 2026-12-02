@@ -70,3 +70,11 @@ Photos of homes are sensitive. Local-first by default; any upload (recognition, 
 - Share/backup: JSON (optionally with embedded photos), CSV, JSON import. This is file-based sharing; there is no cloud sync yet (Build 3).
 - Background removal (cut-outs): the UI and data model support a `cutout_uri`, but **nothing generates one yet**. It needs a small native module (iOS Vision foreground mask, iOS 17+) and therefore a custom development build instead of Expo Go.
 - Not verified on a device or simulator: the app has been type-checked, linted, bundled and its SQL tested against SQLite, but never launched.
+
+## Web target (added)
+- Same Expo codebase; `expo export --platform web` produces a static single-page app deployed to GitHub Pages by `.github/workflows/deploy-web.yml`.
+- **Database on web:** `sql.js` (SQLite in WebAssembly), persisted to IndexedDB, instead of `expo-sqlite`'s web build, which needs `SharedArrayBuffer` and cross-origin-isolation headers that GitHub Pages cannot send (and Safari does not support the `credentialless` mode it asks for). Platform-split files: `db/open.ts`, `db/open.web.ts`.
+- Other web variants, all with native counterparts of the same interface: `lib/photos(.web)`, `lib/files(.web)`, `lib/settings(.web)`, `components/icon(.web)`, and a web bottom tab bar (`(tabs)/_layout.web.tsx`). `lib/dialog` replaces `Alert.alert`, which does nothing on web.
+- **Verified in a real browser** (Chromium with a fake camera): app boots, create place, nest, camera capture and save, reload persistence, search with path, QR label renders. Run `app/e2e/web-smoke.cjs`.
+- **Not verified:** real Safari on an iPhone, installing to the Home Screen, camera permission flow on iOS Safari, QR scanning on web (Safari has no `BarcodeDetector`), printing from a phone browser, deployment to GitHub Pages itself (needs a public repo and Pages enabled).
+- Web limitations: no haptics, no background removal yet (see the in-browser model plan), the API key is kept in `localStorage` (test builds only).

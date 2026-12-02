@@ -2,6 +2,7 @@ import * as Crypto from 'expo-crypto';
 import { Directory, File, Paths } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 
+
 const PHOTO_DIR = 'photos';
 
 function photosDir(): Directory {
@@ -59,11 +60,16 @@ export async function readPhotoBase64(rel: string): Promise<string | null> {
   }
 }
 
-export function writePhotoFromBase64(b64: string): string {
+export async function writePhotoFromBase64(b64: string): Promise<string> {
   const rel = `${PHOTO_DIR}/${Crypto.randomUUID()}.jpg`;
   const dir = photosDir();
   const f = new File(dir, rel.split('/')[1]);
   f.create({ overwrite: true });
   f.write(b64, { encoding: 'base64' });
   return rel;
+}
+
+/** Hook form of photoUrl so screens work the same on native (sync) and web (async from IndexedDB). */
+export function usePhotoUri(rel: string | null | undefined): string | undefined {
+  return photoUrl(rel);
 }

@@ -1,11 +1,12 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { useColorScheme } from 'react-native';
+import { Platform, View, useColorScheme } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { Colors } from '@/constants/theme';
 import { getDb } from '@/db';
+import { DialogHost } from '@/lib/dialog';
 
 export default function RootLayout() {
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
@@ -40,7 +41,9 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ThemeProvider value={theme}>
         <StatusBar style="auto" />
-        <Stack screenOptions={{ headerBackButtonDisplayMode: 'minimal' }}>
+        <View style={{ flex: 1, backgroundColor: colors.background }}>
+        <View style={Platform.OS === 'web' ? { flex: 1, width: '100%', maxWidth: 640, alignSelf: 'center' } : { flex: 1 }}>
+        <Stack screenOptions={{ headerBackButtonDisplayMode: 'minimal', headerTitleAlign: 'center' }}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="node/[id]" options={{ title: '' }} />
           <Stack.Screen name="capture" options={{ headerShown: false, presentation: 'fullScreenModal' }} />
@@ -48,6 +51,9 @@ export default function RootLayout() {
           <Stack.Screen name="move" options={{ presentation: 'modal', title: 'Move to…' }} />
           <Stack.Screen name="label" options={{ presentation: 'modal', title: 'QR Label' }} />
         </Stack>
+        </View>
+        </View>
+        <DialogHost />
       </ThemeProvider>
     </GestureHandlerRootView>
   );
