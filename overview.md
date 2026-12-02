@@ -1,22 +1,14 @@
-# Find Now – Project Overview
+# Find Now – Overview
 
-**Goal**: Build an iOS/web‑first app (later Android APK) that instantly recognises physical items—rooms, shelves, boxes, individual objects—through a single camera snap, tags them, and stores a hierarchical inventory.
+**What:** a mobile app (Expo, iOS first, then Android) for organising a home or storage **starting from areas and rooms**, down to individual items. Take a photo, confirm a suggested name, find it later with one search.
 
-- **Key inspirations**: *BoxRay* (background removal + visual UI) and *Box Organiser* (cloud storage & sharing).
-- **Value proposition**: Minimal user effort – point‑and‑tag, optional cloud sync, free launch → later monetisation via premium sync & analytics.
+**Who:** people moving house, decluttering, running a garage or storage unit, or wanting to know where things are.
 
----
-## Core Features (MVP)
-1. One‑tap camera capture.
-2. On‑device image‑recognition → hierarchical tags (`Area_Storage_Item`).
-3. Local SQLite inventory.
-4. Export inventory as JSON/CSV.
+**How it differs:** the apps studied (BoxRay, BoxOrganizer) are box-first. Find Now is area-first, with a photo at every level and full-path search results (for example Bedroom › Wardrobe › Top shelf › Blue box). See [docs/02-research.md](docs/02-research.md).
 
----
-## Future Phases
-- Cloud sync (Firebase / Supabase).
-- Shareable inventories.
-- In‑app purchases for premium features.
+**Model:** one recursive tree: Home → Room → Furniture → Container → Item, any depth.
 
----
-*All further documentation lives in this archive.*
+**Build 1 (MVP):** local-first storage, camera capture, name suggestion with confirm/edit, search, JSON/CSV export.
+**Later:** cut-out thumbnails, QR labels, cloud sync and sharing, subscription.
+
+Details: [docs/01-product.md](docs/01-product.md), [docs/03-tech.md](docs/03-tech.md), [docs/04-roadmap.md](docs/04-roadmap.md).

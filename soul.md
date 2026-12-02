@@ -1,52 +1,33 @@
-# Vision & AI Specification (Soul)
+# AI Principles and Quality Targets
 
-## Overview
-The core intelligence of **Find Now** is instant image recognition that maps visual input to a hierarchical inventory model:
+The "soul" file: how intelligence should behave in Find Now. Technical interface: [vision_spec.md](vision_spec.md).
 
+## Hierarchy
 ```
-Area (Room, Hall, Zone)
- └─ Storage (Box, Cabinet, Shelf, Drawer)
-      └─ Item (Book, Tool, Device, Misc)
+Home
+ └─ Room / Area
+      └─ Furniture / Zone (shelf, wardrobe, cabinet)
+           └─ Container (box, drawer, bag)
+                └─ Item
 ```
+The user's placement defines the hierarchy. The AI only names and tags what is in the photo.
 
-## Model Architecture
-- **Base:** MobileNet‑V3 Small (≈ 5 M params) – lightweight for on‑device inference.
-- **Head:** Three‑stage classifier:
-  1. **Scene classifier** → predicts `Area`.
-  2. **Object detector** (YOLO‑v5 tiny) → locates storage units.
-  3. **Fine‑grained classifier** → identifies specific items inside the storage.
-- **Segmentation:** DeepLab‑v3 tiny for background removal (optional, improves UI).
+## Principles
+1. **Suggest, never decide.** The user confirms every name.
+2. **Fast and out of the way.** Capture never waits on the model.
+3. **Private by default.** Photos of homes are sensitive; uploads are explicit, disclosed and deletable.
+4. **Fail gracefully.** No network or low confidence means manual entry, not an error wall.
+5. **Learn from corrections only with consent.**
 
-## Training Data
-- Public datasets: Open Images, COCO (filtered for storage‑related classes).
-- Custom collection: 500‑1,000 user‑generated photos of typical home/office spaces, manually annotated.
-- Augmentation: random cropping, lighting variations, background blur.
-
-## Performance Targets
+## Quality targets (to be validated on our evaluation set, see [dataset.md](dataset.md))
 | Metric | Target |
-|--------|--------|
-| Area accuracy | ≥ 94 % |
-| Storage detection mAP | ≥ 85 % |
-| Item classification top‑1 | ≥ 90 % |
-| Inference latency (iOS) | ≤ 150 ms per frame |
-| Model size (iOS) | ≤ 12 MB |
+|---|---|
+| Suggested name accepted or lightly edited | at least 70% of captures |
+| Suggestion latency (network) | under 2 s typical |
+| Suggestion latency (future on-device, iOS) | under 1 s |
+| App-side search latency | under 200 ms at 5,000 nodes |
 
-## Edge vs Cloud
-- **Edge (on‑device)** for real‑time tagging, privacy‑first.
-- **Cloud fallback** (optional) using Google Cloud Vision for edge‑case images or when model confidence < 0.6.
+Earlier drafts listed accuracy figures for a custom three-stage model (area, storage, item). They are retired along with that architecture.
 
-## Data Flow
-1. User captures image.
-2. Vision Agent runs model → returns JSON.
-3. UI displays tags; user can confirm or edit.
-4. Metadata saved to Supabase, image stored in bucket.
-5. Background removal applied, thumbnail generated.
-
-## Future Extensions (Soul Vision)
-- Multi‑object grouping for batch scans.
-- Voice‑guided tagging.
-- AR overlay to visualize inventory in‑situ.
-
----
-
-*This “soul” file captures the AI mindset and technical specifications that all agents reference.*
+## Future ideas
+Batch capture of several items in one photo, voice-guided naming, AR overlay of inventory in place. Treat as exploratory until Build 3 is done.

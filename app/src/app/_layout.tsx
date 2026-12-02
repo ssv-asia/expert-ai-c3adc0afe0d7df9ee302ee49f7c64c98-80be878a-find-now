@@ -1,0 +1,60 @@
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect, useState } from 'react';
+import { Platform, View, useColorScheme } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+
+import { Colors } from '@/constants/theme';
+import { getDb } from '@/db';
+import { DialogHost } from '@/lib/dialog';
+
+export default function RootLayout() {
+  const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
+  const colors = Colors[scheme];
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    getDb()
+      .then(() => setReady(true))
+      .catch((e) => {
+        console.error('DB init failed', e);
+        setReady(true);
+      });
+  }, []);
+
+  const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
+  const theme = {
+    ...base,
+    colors: {
+      ...base.colors,
+      background: colors.background,
+      card: colors.backgroundElement,
+      text: colors.text,
+      primary: colors.accent,
+      border: colors.border,
+    },
+  };
+
+  if (!ready) return null;
+
+  return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <ThemeProvider value={theme}>
+        <StatusBar style="auto" />
+        <View style={{ flex: 1, backgroundColor: colors.background }}>
+        <View style={Platform.OS === 'web' ? { flex: 1, width: '100%', maxWidth: 640, alignSelf: 'center' } : { flex: 1 }}>
+        <Stack screenOptions={{ headerBackButtonDisplayMode: 'minimal', headerTitleAlign: 'center' }}>
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="node/[id]" options={{ title: '' }} />
+          <Stack.Screen name="capture" options={{ headerShown: false, presentation: 'fullScreenModal' }} />
+          <Stack.Screen name="edit" options={{ presentation: 'modal', title: 'Edit' }} />
+          <Stack.Screen name="move" options={{ presentation: 'modal', title: 'Move to…' }} />
+          <Stack.Screen name="label" options={{ presentation: 'modal', title: 'QR Label' }} />
+        </Stack>
+        </View>
+        </View>
+        <DialogHost />
+      </ThemeProvider>
+    </GestureHandlerRootView>
+  );
+}

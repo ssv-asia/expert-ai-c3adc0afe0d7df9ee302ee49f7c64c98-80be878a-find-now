@@ -1,33 +1,23 @@
-# Agent Configuration for Find Now
+# Automation and Agent Roles
 
-This file defines the background agents (workers) that will support the development pipeline.
+Defines the automated pieces around the project. Stack: [docs/03-tech.md](docs/03-tech.md). Nothing below exists yet; each role is created in the build noted.
 
-## 1. Vision Agent
-- **Purpose:** Process uploaded images, run object detection, classify into hierarchical tags (Area → Storage → Item).
-- **Model:** CoreML (iOS) + TensorFlow.js (Web) using a fine‑tuned MobileNet‑V3 backbone.
-- **Output:** JSON payload `{area: string, storage: string, item: string, confidence: number}`.
-- **Actions:**
-  - Auto‑rename captured images.
-  - Remove background via segmentation mask.
-  - Store metadata in the cloud database.
+## 1. Suggestion service (Build 1)
+- A backend function exposing `suggestName` ([vision_spec.md](vision_spec.md)).
+- Input: downscaled image plus optional parent context. Output: `{ name, tags, confidence }`.
+- Holds API keys; rate-limits per user; stores no images by default.
 
-## 2. Build Agent (GitHub Actions)
-- **Workflow:** `ci.yml`
-  - **Trigger:** Push to `main` or pull‑request.
-  - **Jobs:**
-    - `ios_build`: Xcode 15, fastlane, export .ipa.
-    - `web_build`: Vite + React, produce static assets.
-    - `android_build`: Gradle, generate .apk.
-  - **Artifacts:** Upload to GitHub releases and optionally to Firebase App Distribution.
+## 2. CI (Build 0)
+- GitHub Actions workflow `ci.yml` on push and pull request: install, lint, typecheck, unit tests.
+- Mobile builds run on **EAS Build** (development, preview, production profiles), not on custom Xcode/Gradle jobs.
+- Web (read-only shared view, Build 3) built separately and deployed as static assets.
 
-## 3. Sync Agent
-- **Purpose:** Keep local dev environment and cloud DB in sync.
-- **Tools:** Supabase or Firebase Realtime DB, with serverless functions for conflict resolution.
+## 3. Sync (Build 3)
+- Supabase (Postgres, Auth, Storage) with row-level security and a membership table for sharing.
+- Conflict rule: last write wins per node by `updated_at`, deletes win via `deleted_at`; revisit if real conflicts appear.
 
-## 4. Monetisation Agent (future)
-- **Features:** Subscription handling, in‑app purchases for premium inventory analytics.
-- **Implementation:** RevenueCat integration, Stripe backend.
+## 4. Monetisation (Build 4)
+- RevenueCat for subscriptions and entitlements. Free-tier limits are an open product decision.
 
----
-
-*Agents are defined in plain‑text; the `plan.md` file will reference them for execution steps.*
+## Earlier drafts
+The previous version assumed CoreML plus TensorFlow.js, a Vite/React web app, fastlane and Stripe. Those conflicted with the single-codebase Expo decision and are dropped.

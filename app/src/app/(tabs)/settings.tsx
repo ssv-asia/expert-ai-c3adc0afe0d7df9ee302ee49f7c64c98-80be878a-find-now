@@ -1,0 +1,218 @@
+import * as Haptics from 'expo-haptics';
+import { SymbolView, type SFSymbol } from '@/components/icon';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Switch, Text, TextInput, View } from 'react-native';
+
+import { TabScreen } from '@/components/screen';
+import { PressableScale, SectionHeader } from '@/components/ui';
+import { ThemedText } from '@/components/themed-text';
+import { Radius } from '@/constants/theme';
+import { countNodes, wipeAll } from '@/db/nodes';
+import { useQuery } from '@/db';
+import { useTheme } from '@/hooks/use-theme';
+import { importInventoryJson, shareInventoryCsv, shareInventoryJson } from '@/lib/exchange';
+import { getApiKey, getAutoSuggest, setApiKey, setAutoSuggest } from '@/lib/settings';
+import { dialog } from '@/lib/dialog';
+
+function Row({
+  icon,
+  title,
+  subtitle,
+  onPress,
+  danger,
+  right,
+}: {
+  icon: SFSymbol;
+  title: string;
+  subtitle?: string;
+  onPress?: () => void;
+  danger?: boolean;
+  right?: React.ReactNode;
+}) {
+  const theme = useTheme();
+  const tint = danger ? theme.danger : theme.accent;
+  return (
+    <PressableScale
+      onPress={onPress}
+      disabled={!onPress}
+      haptic={!!onPress}
+      scaleTo={0.99}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14 }}>
+      <View
+        style={{
+          width: 32,
+          height: 32,
+          borderRadius: 8,
+          backgroundColor: tint,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}>
+        <SymbolView name={icon} size={17} tintColor="#fff" />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={{ color: danger ? theme.danger : theme.text, fontSize: 17 }}>{title}</Text>
+        {subtitle ? <ThemedText themeColor="textSecondary" type="small">{subtitle}</ThemedText> : null}
+      </View>
+      {right}
+    </PressableScale>
+  );
+}
+
+function Group({ children }: { children: React.ReactNode }) {
+  const theme = useTheme();
+  return (
+    <View style={{ marginHorizontal: 16, borderRadius: Radius.md, backgroundColor: theme.backgroundElement, overflow: 'hidden' }}>
+      {children}
+    </View>
+  );
+}
+
+export default function SettingsScreen() {
+  const theme = useTheme();
+  const { data: total } = useQuery(countNodes, []);
+  const [keyDraft, setKeyDraft] = useState('');
+  const [hasKey, setHasKey] = useState(false);
+  const [auto, setAuto] = useState(true);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    getApiKey().then((k) => setHasKey(!!k));
+    getAutoSuggest().then(setAuto);
+  }, []);
+
+  const run = useCallback(async (label: string, fn: () => Promise<string | void>) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const msg = await fn();
+      if (msg) dialog(label, msg);
+    } catch (e) {
+      dialog(`${label} failed`, e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }, [busy]);
+
+  const saveKey = async () => {
+    await setApiKey(keyDraft.trim() || null);
+    setHasKey(!!keyDraft.trim());
+    setKeyDraft('');
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+  };
+
+  return (
+    <TabScreen title="Settings">
+      <SectionHeader title="Smart suggestions" />
+      <Group>
+        <Row
+          icon="sparkles"
+          title="Suggest names from photos"
+          subtitle={hasKey ? 'On. Photos are sent to the vision API.' : 'Needs an API key below.'}
+          right={
+            <Switch
+              value={auto && hasKey}
+              disabled={!hasKey}
+              onValueChange={(v) => {
+                setAuto(v);
+                setAutoSuggest(v);
+              }}
+            />
+          }
+        />
+        <View style={{ padding: 14, gap: 10 }}>
+          <TextInput
+            value={keyDraft}
+            onChangeText={setKeyDraft}
+            placeholder={hasKey ? 'Key saved. Paste a new one to replace' : 'Paste your Anthropic API key'}
+            placeholderTextColor={theme.textSecondary}
+            autoCapitalize="none"
+            autoCorrect={false}
+            secureTextEntry
+            style={{
+              fontSize: 16,
+              color: theme.text,
+              backgroundColor: theme.backgroundSelected,
+              borderRadius: 10,
+              paddingHorizontal: 12,
+              height: 42,
+            }}
+          />
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <PressableScale
+              onPress={saveKey}
+              disabled={!keyDraft.trim()}
+              style={{ backgroundColor: theme.accent, paddingHorizontal: 16, paddingVertical: 9, borderRadius: 10, opacity: keyDraft.trim() ? 1 : 0.4 }}>
+              <Text style={{ color: '#fff', fontWeight: '600' }}>Save Key</Text>
+            </PressableScale>
+            {hasKey ? (
+              <PressableScale
+                onPress={async () => {
+                  await setApiKey(null);
+                  setHasKey(false);
+                }}
+                style={{ backgroundColor: theme.backgroundSelected, paddingHorizontal: 16, paddingVertical: 9, borderRadius: 10 }}>
+                <Text style={{ color: theme.danger, fontWeight: '600' }}>Remove</Text>
+              </PressableScale>
+            ) : null}
+          </View>
+          <ThemedText themeColor="textSecondary" type="small">
+            Stored in the iOS Keychain on this device. Test builds only: a public release will use our own server instead of a key on the phone.
+          </ThemedText>
+        </View>
+      </Group>
+
+      <SectionHeader title="Share & backup" />
+      <Group>
+        <Row
+          icon="square.and.arrow.up"
+          title="Export everything (with photos)"
+          subtitle="A .findnow.json file you can AirDrop or save"
+          onPress={() => run('Export', async () => `Exported ${await shareInventoryJson(null, true)} items.`)}
+        />
+        <Row
+          icon="photo.on.rectangle"
+          title="Export everything (no photos)"
+          subtitle="Smaller file"
+          onPress={() => run('Export', async () => `Exported ${await shareInventoryJson(null, false)} items.`)}
+        />
+        <Row
+          icon="tablecells"
+          title="Export as spreadsheet (CSV)"
+          subtitle="Opens in Numbers or Excel"
+          onPress={() => run('Export', async () => `Exported ${await shareInventoryCsv(null)} rows.`)}
+        />
+        <Row
+          icon="square.and.arrow.down"
+          title="Import from file"
+          subtitle="Adds to what you already have"
+          onPress={() =>
+            run('Import', async () => {
+              const n = await importInventoryJson(null);
+              return n ? `Imported ${n} items.` : undefined;
+            })
+          }
+        />
+      </Group>
+
+      <SectionHeader title="Library" />
+      <Group>
+        <Row icon="shippingbox" title="Items in inventory" right={<ThemedText themeColor="textSecondary">{total ?? 0}</ThemedText>} />
+        <Row
+          icon="trash"
+          title="Delete all data"
+          danger
+          onPress={() =>
+            dialog('Delete everything?', 'This permanently removes all places, boxes, items and photos on this device.', [
+              { text: 'Cancel', style: 'cancel' },
+              { text: 'Delete All', style: 'destructive', onPress: () => run('Delete', async () => { await wipeAll(); return 'All data removed.'; }) },
+            ])
+          }
+        />
+      </Group>
+
+      <ThemedText themeColor="textSecondary" type="small" style={{ textAlign: 'center', marginTop: 24 }}>
+        Find Now · version 0.1.0
+      </ThemedText>
+    </TabScreen>
+  );
+}

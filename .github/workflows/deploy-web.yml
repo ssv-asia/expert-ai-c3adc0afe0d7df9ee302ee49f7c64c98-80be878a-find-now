@@ -1,0 +1,59 @@
+name: Deploy web
+
+# Publishes the Expo web build to GitHub Pages.
+# One-time setup in the GitHub repo: Settings > Pages > Source = "GitHub Actions".
+# Free GitHub Pages needs a public repository. For a custom subdomain, add it under
+# Settings > Pages > Custom domain and point a CNAME record at <owner>.github.io.
+# If you host under a sub-path (https://<owner>.github.io/<repo>/), set the repository
+# variable PAGES_BASE_PATH to "/<repo>". Leave it unset for a custom domain.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - name: Build web
+        run: npx expo export --platform web --output-dir dist
+        env:
+          CI: "1"
+          BASE_PATH: ${{ vars.PAGES_BASE_PATH }}
+      - name: SPA fallback for deep links
+        run: cp dist/index.html dist/404.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: app/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

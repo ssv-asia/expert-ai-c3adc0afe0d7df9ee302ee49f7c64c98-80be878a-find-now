@@ -1,30 +1,37 @@
-# Vision Specification
+# Recognition Specification
 
-## Model choice
-- **TensorFlow Lite EfficientDet‑Lite0** (or MobileNet‑V3) – < 5 MB, fast on‑device inference.
-- Export to **CoreML** for iOS‑specific optimisation.
+Purpose: turn a photo into a suggested name (and optionally tags) for a node. Context and options: [docs/03-tech.md](docs/03-tech.md).
 
-## Training data
-- Collect ~500‑800 labelled images covering:
-  - Rooms / areas (kitchen, living‑room, garage, etc.)
-  - Storage units (shelf, cupboard, cabinet, box)
-  - Individual items (bottle, book, tool, etc.)
-- Labels follow a hierarchy: `<area>_<storage>_<item>`.
+## Interface (stable across implementations)
+```ts
+type Suggestion = {
+  name: string;          // e.g. "Blue storage box"
+  tags: string[];        // e.g. ["box", "plastic"]
+  confidence: number;    // 0..1
+};
 
-## Post‑processing pipeline
-1. Run detection → bounding boxes + class.
-2. **U²‑Net** (optional) to remove background for a clean thumbnail.
-3. Convert model output to a tag string.
-4. Auto‑populate SQLite entry.
-
-## On‑device inference wrapper (Flutter)
-```dart
-Future<DetectionResult> detect(Uint8List image) async {
-  final interpreter = await TfliteHelper.loadModel('assets/model.tflite');
-  final List<dynamic> raw = await interpreter.runInference(image);
-  return DetectionResult.fromRaw(raw);
-}
+suggestName(image: { uri: string; width: number; height: number },
+            context?: { parentName?: string; parentKind?: string }): Promise<Suggestion>;
 ```
+`context` lets the suggestion fit the place (a "box" inside "Garage shelf").
 
----
-*All model files are stored under `assets/`.*
+## Implementations
+1. **Stub** – fixed output, for UI work and tests.
+2. **Hosted vision API** (MVP, recommended) – the app uploads a downscaled image to our backend function, which calls the model and returns a `Suggestion`. API keys live only on the backend.
+3. **On-device model** (later) – `react-native-fast-tflite` or Apple Vision, same interface, offline.
+
+## Behaviour rules
+- Suggestions are never auto-saved silently; the user confirms or edits.
+- Below a confidence threshold (start at 0.5, tune with real data) show the field empty with the suggestion as a hint.
+- Timeout 8 s; on failure fall back to manual naming.
+- Downscale to about 1024 px on the long edge before upload.
+
+## Privacy
+- Images leave the device only for suggestions (and later sync), with a clear disclosure and a setting to turn it off.
+- Backend does not store images or use them for training unless the user opts in.
+
+## Background removal (Build 2)
+Separate step after confirmation, producing `cutout_uri`. iOS 17+ Vision foreground mask first; plain photo fallback elsewhere. Never required for a node to be usable.
+
+## Earlier plan, superseded
+Fine-tuning a detector to output `Area_Storage_Item` strings is dropped: one detector cannot reliably produce that composite label, and the hierarchy now comes from where the user places the node, not from the model.

@@ -1,36 +1,35 @@
-# Development Plan – Phased Roadmap
+# Engineering Task Checklist
 
-## Phase 0 – Repository & CI (Done)
-- Archive created (`find now`).
-- Placeholder GitHub Actions workflow (`ci.yml`) ready for Flutter builds.
+Task-level breakdown of [plan.md](plan.md). Tick items as they land.
 
-## Phase 1 – MVP (4‑6 weeks)
-1. **Data collection** – capture & label ~500 images (rooms, shelves, boxes, items).
-2. **Model fine‑tuning** – EfficientDet‑Lite0 on the custom dataset; export `.tflite` + `.mlmodel`.
-3. **Flutter scaffold** – camera preview, single "Scan" button.
-4. **Vision wrapper** – `vision.dart` (uses `tflite_flutter`).
-5. **SQLite schema** – tables `areas`, `storages`, `items`.
-6. **Auto‑tag pipeline** – detection → tag → DB insert.
-7. **Export** – JSON/CSV generator + platform share sheet.
-8. **Testing** – unit tests for wrapper; UI smoke test.
+## Build 0 – Foundations
+- [ ] `npx create-expo-app` with TypeScript and Expo Router
+- [ ] ESLint, Prettier, `tsc --noEmit`, Jest + React Native Testing Library
+- [ ] `.github/workflows/ci.yml`: install, lint, typecheck, test on every push and PR
+- [ ] EAS project and `eas.json` (development, preview, production profiles)
+- [ ] Design tokens (colour, spacing, type scale, light/dark) and base components using system fonts and SF Symbols
 
-## Phase 2 – UI Polish & Optional BG Removal (2‑3 weeks)
-- Thumbnail previews with background‑removed images (U²‑Net).
-- Swipe‑to‑accept/reject detections.
-- Settings screen (toggle cloud sync).
+## Build 1 – MVP
+- [ ] SQLite schema and migrations (`nodes`, `tags`, FTS5) per [docs/03-tech.md](docs/03-tech.md)
+- [ ] Data layer: create, rename, move (subtree), soft delete, path lookup; unit tests including cycle prevention on move
+- [ ] Screens: Home tree, Node detail, Capture, Confirm name, Search, Settings/Export
+- [ ] Camera capture, resize and store photo
+- [ ] `suggestName(image)` interface with a stub, then the hosted-API implementation behind a backend function (no keys in the app)
+- [ ] Search with path results
+- [ ] JSON/CSV export and share sheet; round-trip import test
+- [ ] Offline behaviour: all of the above works without network except suggestions
+- [ ] Manual QA script and first development build on a real device
 
-## Phase 3 – Cloud Sync & Sharing (3‑4 weeks)
-- Integrate Firebase Auth (email/Google) or Supabase.
-- Sync SQLite to Firestore / Supabase tables.
-- Shareable inventory links (read‑only view).
+## Build 2 – Polish
+- [ ] Cut-out thumbnails (iOS Vision foreground mask via small Expo module; plain photo fallback)
+- [ ] Haptics, drag-to-move, swipe accept/reject
+- [ ] QR label generation and scan for containers
 
-## Phase 4 – Monetisation & Release (2 weeks)
-- In‑app purchase for premium cloud sync & analytics.
-- Prepare App Store & Play Store assets.
-- Launch marketing (blog post, demo video).
+## Build 3 – Cloud
+- [ ] Supabase schema mirroring `nodes`; RLS with membership table
+- [ ] Sync with updated_at/deleted_at and conflict rule
+- [ ] Invite and role handling; read-only web view
 
----
-**Success criteria**
-- < 2 seconds inference per frame on a mid‑range phone.
-- > 90 % detection accuracy on test set.
-- Inventory export works without crashes.
+## Build 4 – Release
+- [ ] RevenueCat, paywall, free-tier limits (to be decided)
+- [ ] Store listings, privacy policy, data-deletion flow

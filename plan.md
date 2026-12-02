@@ -1,45 +1,24 @@
-# Development Plan (Find Now)
+# Delivery Plan
 
-## Phase 0 – Setup (Week 1)
-- Create repository (already done) and initialise CI with GitHub Actions for Flutter builds.
-- Add basic project structure (folders: `lib/`, `assets/`, `test/`).
-- Commit a placeholder `README.md` describing the project.
+Summarises [docs/04-roadmap.md](docs/04-roadmap.md). No calendar estimates until scope decisions are made.
 
-## Phase 1 – Vision MVP (Weeks 2‑4)
-1. **Select & fine‑tune a model**
-   - Start with TensorFlow Lite **EfficientDet‑Lite0** for object detection.
-   - Fine‑tune on a small custom dataset of rooms, boxes, and common items (≈ 500 images).
-2. **Integrate inference**
-   - Use the `tflite_flutter` plugin for Android/iOS.
-   - Provide a fallback CoreML model for iOS devices.
-3. **Implement capture UI**
-   - Single button that launches the camera, captures an image, and immediately runs inference.
-4. **Auto‑tag generation**
-   - Convert model outputs into a hierarchical label, e.g. `LivingRoom_Shelf_Box_01`.
-5. **Local inventory store**
-   - Simple SQLite (via `sqflite`) to persist detected items.
-6. **Export feature**
-   - Generate JSON/CSV for the current inventory.
+## Current state
+Docs only. No app code, CI workflow, assets or dataset exist yet.
 
-## Phase 2 – UI Polish & Extras (Weeks 5‑7)
-- Add thumbnail preview and swipe‑to‑accept/reject UI.
-- Implement background‑removal using OpenCV (optional, for visual appeal).
-- Provide a settings screen to toggle cloud sync.
+## Decisions needed before Build 1
+1. Expo + TypeScript (recommended).
+2. Recognition: hosted vision API behind our own backend function (recommended), with a swappable `suggestName` interface. See [vision_spec.md](vision_spec.md).
+3. Background removal: after Build 1, iOS first (recommended).
+4. Screenshots of both reference apps to finish the UX teardown.
 
-## Phase 3 – Cloud Sync & Sharing (Weeks 8‑10)
-- Hook up Firebase Auth (email + Apple/Google sign‑in).
-- Sync inventory to Firestore; store photos in Firebase Storage.
-- Implement shareable link generation (dynamic link → JSON view).
+## Builds
+| Build | Outcome |
+|---|---|
+| 0 Foundations | Expo skeleton, lint/typecheck/tests, GitHub Actions, EAS project, design tokens |
+| 1 MVP | Local-first tree, capture, suggest + confirm, search with path, export |
+| 2 Polish | Cut-out thumbnails, haptics, drag-to-move, swipe accept/reject, QR labels |
+| 3 Cloud | Supabase auth, sync, sharing with roles, read-only web view |
+| 4 Release | RevenueCat subscription, paywall, store assets, privacy disclosures |
 
-## Phase 4 – Release & Monetisation (Weeks 11‑12)
-- Prepare App Store / Play Store releases (free version).
-- Design in‑app purchase for premium features (advanced analytics, multi‑device sync, AI‑enhanced tagging).
-- Publish documentation & marketing assets.
-
-## Ongoing – Maintenance & Iteration
-- Collect user feedback via in‑app surveys.
-- Continuously improve the detection model with crowdsourced images.
-- Add support for additional categories (e.g., documents, tools, electronics).
-
----
-*All phases are flexible; the MVP should be ship‑ready by the end of Phase 1 to validate the core concept.*
+## Ongoing
+Collect feedback, fix stability issues first (reviewers of comparable apps cite bugs and slow support), improve suggestions with confirmed user corrections (opt-in).
