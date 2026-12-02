@@ -1,14 +1,15 @@
 import { Image } from 'expo-image';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { SymbolView, type SFSymbol } from '@/components/icon';
-import React, { useCallback } from 'react';
+import React, { useCallback, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 
+import { FloatingBar } from '@/components/floating-bar';
 import { NodeGrid, openNode } from '@/components/node-views';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Chip, EmptyState, KindIcon, PressableScale, SectionHeader } from '@/components/ui';
 import { useQuery } from '@/db';
-import { deleteNode, getNode, getPath, getTags, listChildren, updateNode } from '@/db/nodes';
+import { deleteNode, getChildTagCounts, getNode, getPath, getTags, listChildren, updateNode } from '@/db/nodes';
 import { KIND_LABEL } from '@/db/types';
 import { useTheme } from '@/hooks/use-theme';
 import { showAddMenu } from '@/lib/add-menu';
@@ -29,7 +30,7 @@ function Action({ icon, label, onPress, danger }: { icon: SFSymbol; label: strin
           alignItems: 'center',
           justifyContent: 'center',
         }}>
-        <SymbolView name={icon} size={22} tintColor={danger ? theme.danger : theme.accent} />
+        <SymbolView name={icon} size={22} tintColor={danger ? theme.danger : theme.text} />
       </View>
       <Text style={{ fontSize: 12, color: danger ? theme.danger : theme.text }}>{label}</Text>
     </PressableScale>
@@ -41,14 +42,17 @@ export default function NodeDetail() {
   const theme = useTheme();
   const { data: node } = useQuery(() => getNode(id), [id]);
   const { data: path } = useQuery(() => getPath(id), [id]);
-  const { data: children } = useQuery(() => listChildren(id), [id]);
+  const [filterTag, setFilterTag] = useState<string | null>(null);
+  const { data: allChildren } = useQuery(() => listChildren(id), [id]);
+  const { data: children } = useQuery(() => listChildren(id, { tag: filterTag }), [id, filterTag]);
+  const { data: childTags } = useQuery(() => getChildTagCounts(id), [id]);
   const { data: tags } = useQuery(() => getTags(id), [id]);
   const cut = usePhotoUri(node?.cutout_uri);
   const photo = usePhotoUri(node?.photo_uri);
 
   const confirmDelete = useCallback(() => {
     if (!node) return;
-    const n = children?.length ?? 0;
+    const n = allChildren?.length ?? 0;
     dialog(
       `Delete “${node.name || 'Untitled'}”?`,
       n > 0 ? `This also deletes everything inside it (${n} directly inside).` : 'This cannot be undone.',
@@ -64,7 +68,7 @@ export default function NodeDetail() {
         },
       ],
     );
-  }, [node, children]);
+  }, [node, allChildren]);
 
   const shareMenu = useCallback(() => {
     if (!node) return;
@@ -87,29 +91,20 @@ export default function NodeDetail() {
   const ancestors = (path ?? []).slice(0, -1);
 
   return (
-    <>
+    <View style={{ flex: 1, backgroundColor: theme.background }}>
       <Stack.Screen
         options={{
-          title: node.name || 'Untitled',
-          headerRight: () => (
-            <PressableScale onPress={() => showAddMenu(node.id, node.kind)} accessibilityLabel="Add inside">
-              <SymbolView name="plus.circle.fill" size={26} tintColor={theme.accent} />
-            </PressableScale>
-          ),
+          title: node.code ?? '',
+          headerShadowVisible: false,
         }}
       />
       <ScrollView
         style={{ flex: 1, backgroundColor: theme.background }}
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{ paddingBottom: 80 }}>
+        contentContainerStyle={{ paddingBottom: 120 }}>
         {cut || photo ? (
-          <View style={{ height: 280, backgroundColor: cut ? theme.accentSoft : theme.backgroundSelected }}>
-            <Image
-              source={{ uri: (cut ?? photo)! }}
-              style={{ flex: 1, margin: cut ? 16 : 0 }}
-              contentFit={cut ? 'contain' : 'cover'}
-              transition={150}
-            />
+          <View style={{ height: 240, marginHorizontal: 16, marginTop: 4, borderRadius: 22, overflow: 'hidden', backgroundColor: theme.backgroundElement }}>
+            <Image source={{ uri: (cut ?? photo)! }} style={{ flex: 1 }} contentFit={cut ? 'contain' : 'cover'} transition={150} />
           </View>
         ) : null}
 
@@ -120,14 +115,19 @@ export default function NodeDetail() {
                 <React.Fragment key={a.id}>
                   {i > 0 ? <SymbolView name="chevron.right" size={10} tintColor={theme.textSecondary} /> : null}
                   <PressableScale onPress={() => openNode(a.id)} scaleTo={0.95}>
-                    <Text style={{ color: theme.accent, fontSize: 14, fontWeight: '500' }}>{a.name || 'Untitled'}</Text>
+                    <Text style={{ color: theme.textSecondary, fontSize: 14, fontWeight: '500' }}>{a.name || 'Untitled'}</Text>
                   </PressableScale>
                 </React.Fragment>
               ))}
             </ScrollView>
           ) : null}
 
-          <ThemedText style={{ fontSize: 30, lineHeight: 36, fontWeight: '800' }}>{node.name || 'Untitled'}</ThemedText>
+          {node.code ? (
+            <ThemedText style={{ fontSize: 40, lineHeight: 46, fontWeight: '800', letterSpacing: 1 }}>{node.code}</ThemedText>
+          ) : null}
+          <ThemedText style={{ fontSize: node.code ? 22 : 32, lineHeight: node.code ? 28 : 38, fontWeight: node.code ? '600' : '800' }}>
+            {node.name || 'Untitled'}
+          </ThemedText>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <KindIcon kind={node.kind} size={16} />
             <ThemedText themeColor="textSecondary" type="small">
@@ -157,7 +157,7 @@ export default function NodeDetail() {
           {tags && tags.length > 0 ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
               {tags.map((t) => (
-                <Chip key={t} label={t} onPress={() => router.navigate('/search')} />
+                <Chip key={t} dashed label={t} onPress={() => router.push('/search')} />
               ))}
             </View>
           ) : null}
@@ -173,16 +173,35 @@ export default function NodeDetail() {
           <Action icon="trash" label="Delete" danger onPress={confirmDelete} />
         </View>
 
-        <SectionHeader title={children && children.length > 0 ? `Inside · ${children.length}` : 'Inside'} />
-        {children === undefined ? null : children.length === 0 ? (
+        <SectionHeader title={allChildren && allChildren.length > 0 ? `Inside · ${allChildren.length}` : 'Inside'} />
+        {childTags && childTags.length > 0 ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 16, paddingBottom: 14 }}>
+            {childTags.map((t) => (
+              <Chip key={t.tag} dashed label={`${t.tag} · ${t.count}`} selected={filterTag === t.tag} onPress={() => setFilterTag(filterTag === t.tag ? null : t.tag)} />
+            ))}
+          </ScrollView>
+        ) : null}
+        {children === undefined ? null : children.length === 0 && !filterTag ? (
           <View style={{ paddingHorizontal: 16, gap: 12 }}>
             <ThemedText themeColor="textSecondary">Nothing inside yet.</ThemedText>
             <Button title="Add Something Here" icon="camera" onPress={() => showAddMenu(node.id, node.kind)} />
+          </View>
+        ) : children.length === 0 ? (
+          <View style={{ paddingHorizontal: 16 }}>
+            <ThemedText themeColor="textSecondary">Nothing with that tag here.</ThemedText>
           </View>
         ) : (
           <NodeGrid nodes={children} />
         )}
       </ScrollView>
-    </>
+      <FloatingBar
+        parentId={node.id}
+        parentKind={node.kind}
+        scopeId={node.id}
+        placeholder={`Search in ${node.name || 'here'}`}
+        safeBottom
+        bottom={8}
+      />
+    </View>
   );
 }

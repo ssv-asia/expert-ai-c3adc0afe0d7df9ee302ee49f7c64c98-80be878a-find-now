@@ -45,9 +45,9 @@ Time estimates are deliberately omitted until scope decisions are made.
 ## Web-first update
 - **Web target: built and browser-tested**, with a GitHub Pages deploy workflow ready. Waiting on the repo being public and Pages being enabled.
 - **Next (from the BoxOrganizer and BoxRay screenshots, see `02-research.md`):**
-  1. BoxRay look: monochrome, cut-out masonry with no card chrome, floating blurred search bar with a round "+", location filter chips, dashed tag chips, short box codes (A05).
+  1. ~~BoxRay look~~ **done**: monochrome, masonry with no card chrome, floating blurred search bar with a round "+", dashed tag chips, auto box codes (A01), scoped search with a whole-inventory switch.
   2. Typed custom attributes (amount, note, purchase date, user-defined).
-  3. Search scoped to the current place with a "whole inventory" switch; sort options; "last modified" on rows.
+  3. ~~Scoped search~~ **done**. Still open: sort options and "last modified" on rows.
   4. Colour-coded projects and a history log.
   5. Label print settings (layout, size, copies).
   6. Cut-outs on web via an in-browser model (see below), then Apple Vision on iOS.

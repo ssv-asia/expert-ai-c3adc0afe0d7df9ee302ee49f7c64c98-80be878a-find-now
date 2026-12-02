@@ -13,6 +13,9 @@ export function getDb(): Promise<Db> {
 async function open() {
   const db = await openDb();
   await migrate(db);
+  // Backfill codes for boxes that predate them (cheap no-op when none are missing).
+  const { ensureCodesWith } = await import('./codes');
+  await ensureCodesWith(db);
   return db;
 }
 
@@ -41,6 +44,8 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX IF NOT EXISTS idx_tags_tag ON tags(tag);
   `,
+  // v2: short box codes (A05) shown like BoxRay
+  `ALTER TABLE nodes ADD COLUMN code TEXT;`,
 ];
 
 async function migrate(db: Db) {

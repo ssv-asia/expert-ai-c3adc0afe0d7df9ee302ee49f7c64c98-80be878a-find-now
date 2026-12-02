@@ -70,7 +70,7 @@ export function Button({
 }) {
   const theme = useTheme();
   const bg = kind === 'primary' ? theme.accent : kind === 'danger' ? theme.danger : theme.backgroundSelected;
-  const fg = kind === 'secondary' ? theme.text : '#fff';
+  const fg = kind === 'secondary' ? theme.text : kind === 'danger' ? '#fff' : theme.onAccent;
   return (
     <PressableScale
       onPress={onPress}
@@ -85,11 +85,14 @@ export function Button({
 export function Chip({
   label,
   selected,
+  dashed,
   onPress,
   onRemove,
 }: {
   label: string;
   selected?: boolean;
+  /** Dashed outline: BoxRay's tag-chip look. */
+  dashed?: boolean;
   onPress?: () => void;
   onRemove?: () => void;
 }) {
@@ -101,10 +104,12 @@ export function Chip({
       scaleTo={0.94}
       style={[
         styles.chip,
-        { backgroundColor: selected ? theme.accent : theme.backgroundSelected },
+        dashed && !selected
+          ? { borderWidth: 1.5, borderStyle: 'dashed', borderColor: theme.textSecondary, paddingVertical: 5.5, paddingHorizontal: 10.5 }
+          : { backgroundColor: selected ? theme.accent : theme.backgroundSelected },
       ]}>
-      <Text style={{ color: selected ? '#fff' : theme.text, fontSize: 14, fontWeight: '500' }}>{label}</Text>
-      {onRemove ? <SymbolView name="xmark" size={10} tintColor={selected ? '#fff' : theme.textSecondary} /> : null}
+      <Text style={{ color: selected ? theme.onAccent : theme.text, fontSize: 14, fontWeight: '500' }}>{label}</Text>
+      {onRemove ? <SymbolView name="xmark" size={10} tintColor={selected ? theme.onAccent : theme.textSecondary} /> : null}
     </PressableScale>
   );
 }

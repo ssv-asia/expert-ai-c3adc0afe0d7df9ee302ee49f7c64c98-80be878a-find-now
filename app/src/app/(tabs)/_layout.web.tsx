@@ -27,7 +27,6 @@ export default function TabsLayoutWeb() {
         tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
       }}>
       <Tabs.Screen name="index" options={{ title: 'Places', tabBarIcon: icon('house') }} />
-      <Tabs.Screen name="search" options={{ title: 'Find', tabBarIcon: icon('magnifyingglass') }} />
       <Tabs.Screen name="scan" options={{ title: 'Scan', tabBarIcon: icon('qrcode.viewfinder') }} />
       <Tabs.Screen name="settings" options={{ title: 'Settings', tabBarIcon: icon('gearshape') }} />
     </Tabs>
