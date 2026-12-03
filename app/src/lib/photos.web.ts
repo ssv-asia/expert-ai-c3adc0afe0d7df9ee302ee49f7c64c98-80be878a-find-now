@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 
+import { bitmapFromBlob } from './bitmap';
 import { idbDelete, idbGet, idbPut } from './idb';
 
 const PHOTO_DIR = 'photos';
@@ -42,7 +43,7 @@ export function usePhotoUri(rel: string | null | undefined): string | undefined 
 
 async function decode(sourceUri: string): Promise<ImageBitmap> {
   const blob = await (await fetch(sourceUri)).blob();
-  return createImageBitmap(blob);
+  return bitmapFromBlob(blob);
 }
 
 function drawScaled(bmp: ImageBitmap, maxEdge: number): HTMLCanvasElement {

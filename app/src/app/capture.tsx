@@ -1,7 +1,6 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
-import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from '@/components/icon';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -30,6 +29,9 @@ import { getLocalAi } from '@/lib/settings';
 import { analyzePhoto, splitIntoItems } from '@/lib/analyze';
 import type { Blob2 } from '@/lib/ml';
 import { dialog } from '@/lib/dialog';
+import { isIOSWeb } from '@/lib/device';
+import { pickPhoto } from '@/lib/pick-photo';
+import { takePendingPhoto } from '@/lib/pending-photo';
 
 type Params = { parentId?: string; parentKind?: string; mode?: 'camera' | 'library' };
 
@@ -125,19 +127,35 @@ export default function CaptureScreen() {
   );
 
   const pickFromLibrary = useCallback(async () => {
-    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.9 });
-    if (res.canceled || !res.assets?.[0]) {
+    const uri = await pickPhoto({ camera: false });
+    if (!uri) {
       if (!photoUri && params.mode === 'library') router.back();
       return;
     }
-    onPhoto(res.assets[0].uri);
+    onPhoto(uri);
   }, [onPhoto, photoUri, params.mode]);
 
+  // The phone's own camera app (a plain file input): used on iPhone and iPad, and as the fallback anywhere live video fails.
+  const takeWithCameraApp = useCallback(async () => {
+    const uri = await pickPhoto({ camera: true });
+    if (uri) onPhoto(uri);
+  }, [onPhoto]);
+
   useEffect(() => {
-    // Open the system picker once on entry when launched in library mode.
+    // A photo already chosen by the tap that opened this screen (web), else the native library picker.
+    const pre = takePendingPhoto();
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (params.mode === 'library') pickFromLibrary();
+    if (pre) onPhoto(pre);
+    else if (params.mode === 'library' && Platform.OS !== 'web') pickFromLibrary();
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Safari cannot always answer "is the camera allowed?"; never wait on it forever.
+  const [permWaited, setPermWaited] = useState(false);
+  const [camBroken, setCamBroken] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setPermWaited(true), 1500);
+    return () => clearTimeout(t);
   }, []);
 
   const shoot = useCallback(async () => {
@@ -190,7 +208,7 @@ export default function CaptureScreen() {
   );
 
   // ---- library mode waiting for picker ----
-  if (!photoUri && params.mode === 'library') {
+  if (!photoUri && params.mode === 'library' && savedCount === 0) {
     return <View style={{ flex: 1, backgroundColor: theme.background }} />;
   }
 
@@ -315,12 +333,43 @@ export default function CaptureScreen() {
   }
 
   // ---- camera ----
-  if (!perm) return <View style={{ flex: 1, backgroundColor: '#000' }} />;
-  if (!perm.granted) {
+  const web = Platform.OS === 'web';
+  // iPhone/iPad: skip live video. The shutter opens the camera app (one tap, full quality, no permission dance).
+  if (web && (isIOSWeb || camBroken)) {
+    return (
+      <View style={{ flex: 1, backgroundColor: '#000' }}>
+        <View style={[styles.topBar, { top: insets.top + 8 }]}>
+          <PressableScale onPress={() => router.back()} accessibilityLabel="Close" style={styles.round}>
+            <SymbolView name="xmark" size={16} tintColor="#fff" />
+          </PressableScale>
+          {savedCount > 0 ? <Text style={styles.counter}>{savedCount} saved</Text> : null}
+          <View style={{ width: 44 }} />
+        </View>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 32 }}>
+          <Text style={{ color: '#fff', fontSize: 22, fontWeight: '600', textAlign: 'center' }}>Take a photo</Text>
+          <Text style={{ color: '#ffffffb0', fontSize: 15, textAlign: 'center' }}>
+            Opens your camera. Find Now names it, cuts it out and files it.
+          </Text>
+        </View>
+        <View style={[styles.bottomBar, { paddingBottom: insets.bottom + 24 }]}>
+          <PressableScale onPress={pickFromLibrary} accessibilityLabel="Library" style={styles.round}>
+            <SymbolView name="photo.on.rectangle" size={18} tintColor="#fff" />
+          </PressableScale>
+          <PressableScale onPress={takeWithCameraApp} haptic={false} scaleTo={0.9} accessibilityLabel="Take photo" style={styles.shutterOuter}>
+            <View style={styles.shutterInner} />
+          </PressableScale>
+          <View style={{ width: 44 }} />
+        </View>
+      </View>
+    );
+  }
+  if (!perm && !(web && permWaited)) return <View style={{ flex: 1, backgroundColor: '#000' }} />;
+  if (!perm?.granted) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.background, justifyContent: 'center' }}>
         <EmptyState symbol="camera" title="Camera access needed" body="Find Now takes a photo of each place, box and item.">
-          <Button title="Allow Camera" onPress={requestPerm} />
+          <Button title="Allow Camera" onPress={() => { requestPerm().catch(() => setCamBroken(true)); }} />
+          {web ? <Button title="Use the camera app instead" kind="secondary" onPress={takeWithCameraApp} /> : null}
           <Button title="Choose from Library" kind="secondary" onPress={pickFromLibrary} />
           <Button title="Cancel" kind="secondary" onPress={() => router.back()} />
         </EmptyState>
@@ -330,7 +379,7 @@ export default function CaptureScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
-      <CameraView ref={camRef} style={StyleSheet.absoluteFill} facing="back" flash={flash} />
+      <CameraView ref={camRef} style={StyleSheet.absoluteFill} facing="back" flash={flash} onMountError={() => setCamBroken(true)} />
       <View style={[styles.topBar, { top: insets.top + 8 }]}>
         <PressableScale onPress={() => router.back()} accessibilityLabel="Close" style={styles.round}>
           <SymbolView name="xmark" size={16} tintColor="#fff" />
