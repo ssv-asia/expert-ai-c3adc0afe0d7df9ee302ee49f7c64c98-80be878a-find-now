@@ -1,0 +1,497 @@
+# group|Name shown to the user|optional different wording for the model
+room|Bedroom
+room|Living room
+room|Kitchen
+room|Bathroom
+room|Garage
+room|Basement
+room|Attic
+room|Closet|walk-in closet
+room|Pantry
+room|Laundry room
+room|Home office|home office room
+room|Study room
+room|Dining room
+room|Hallway
+room|Balcony
+room|Garden shed|garden shed
+room|Storage room
+room|Utility room
+room|Nursery|baby nursery room
+room|Workshop|workshop room
+room|Entryway
+room|Terrace
+room|Loft
+furniture|Wardrobe
+furniture|Bookshelf|bookcase
+furniture|Shelf|wall shelf
+furniture|Shelving unit|metal shelving unit
+furniture|Cabinet|storage cabinet
+furniture|Kitchen cabinet
+furniture|Chest of drawers|dresser
+furniture|Drawer unit|drawers
+furniture|Desk|desk
+furniture|Table|table
+furniture|Coffee table
+furniture|Dining table
+furniture|Nightstand|bedside table
+furniture|TV stand|TV unit
+furniture|Shoe rack|shoe rack
+furniture|Sideboard
+furniture|Dressing table
+furniture|Workbench|workbench
+furniture|Tool cabinet|tool chest
+furniture|Filing cabinet|filing cabinet
+furniture|Sofa|sofa couch
+furniture|Armchair
+furniture|Chair|chair
+furniture|Stool|stool
+furniture|Bed|bed
+furniture|Bunk bed
+furniture|Wall hooks|coat rack
+furniture|Pegboard
+furniture|Display case|glass display cabinet
+furniture|Trunk|old wooden trunk
+furniture|Locker|metal locker
+container|Cardboard box|cardboard box
+container|Shoe box
+container|Plastic storage bin|plastic storage bin with lid
+container|Storage crate|plastic crate
+container|Wooden crate
+container|Basket|wicker basket
+container|Suitcase|suitcase luggage
+container|Backpack|backpack
+container|Duffel bag|duffel bag
+container|Tote bag|tote bag
+container|Handbag|handbag
+container|Toolbox|toolbox
+container|Tackle box
+container|Pencil case|pencil case
+container|Jewelry box|jewelry box
+container|Lunch box
+container|Tin box|metal tin box
+container|Cookie tin
+container|Zip pouch|zipper pouch
+container|Cosmetic bag|makeup bag
+container|Toiletry bag
+container|Camera bag
+container|Laptop bag
+container|Document folder|document folder
+container|Binder|ring binder
+container|Ziplock bag|resealable plastic bag
+container|Paper bag
+container|Plastic bag|plastic bag
+container|Bucket|bucket
+container|Jar|glass jar
+container|Storage jar
+container|Cooler|cooler box
+container|Organizer|desk organizer
+container|Drawer organizer
+container|First aid kit|first aid kit
+container|Sewing box|sewing kit box
+container|Hat box
+container|Gift box
+container|Bin|storage bin
+container|Hamper|laundry hamper
+container|Garment bag
+item|Action camera|action camera GoPro
+item|Camera|digital camera
+item|DSLR camera|DSLR camera
+item|Camera lens|camera lens
+item|Tripod|tripod
+item|Drone|camera drone
+item|Gimbal|camera gimbal stabilizer
+item|Memory card|SD memory card
+item|Smartphone|smartphone
+item|Phone case|phone case
+item|Tablet|tablet computer
+item|Laptop|laptop computer
+item|Laptop charger|laptop power adapter
+item|Keyboard|computer keyboard
+item|Mouse|computer mouse
+item|Monitor|computer monitor
+item|Television|television
+item|Remote control|remote control
+item|Game controller|game controller
+item|Video game console|video game console
+item|Headphones|headphones
+item|Earbuds|wireless earbuds
+item|Bluetooth speaker|portable bluetooth speaker
+item|Speaker|loudspeaker
+item|Microphone|microphone
+item|Smartwatch|smartwatch
+item|Wristwatch|wristwatch
+item|Fitness tracker|fitness band
+item|Power bank|power bank
+item|USB cable|USB cable
+item|Charger|phone charger
+item|Power adapter|power adapter plug
+item|Extension cord|extension cord power strip
+item|Cable|cable wires
+item|HDMI cable
+item|Ethernet cable
+item|Router|wifi router
+item|Hard drive|external hard drive
+item|USB flash drive|usb flash drive
+item|Printer|printer
+item|Scanner
+item|Webcam|webcam
+item|Projector|projector
+item|E-reader|e-book reader
+item|Calculator|calculator
+item|Batteries|batteries
+item|Light bulb|light bulb
+item|Flashlight|flashlight torch
+item|Lamp|desk lamp
+item|Candle|candle
+item|Clock|alarm clock
+item|Radio|radio
+item|Walkie-talkie
+item|Binoculars|binoculars
+item|Telescope|telescope
+item|Magnifying glass
+item|Compass|compass
+item|Globe|world globe
+item|Book|book
+item|Notebook|notebook
+item|Diary|diary journal
+item|Magazine|magazine
+item|Comic book
+item|Textbook
+item|Cookbook
+item|Passport|passport
+item|Wallet|wallet
+item|Credit card|credit card
+item|Keys|keys keychain
+item|Key|key
+item|Envelope|envelope letter
+item|Documents|stack of paper documents
+item|Folder|paper folder
+item|Photo album|photo album
+item|Photograph|printed photograph
+item|Greeting card
+item|Stamp|postage stamps
+item|Pen|pen
+item|Pencil|pencil
+item|Marker|marker pen
+item|Highlighter
+item|Eraser
+item|Ruler|ruler
+item|Scissors|scissors
+item|Stapler|stapler
+item|Tape|adhesive tape roll
+item|Glue|glue stick
+item|Paper clips|paper clips
+item|Sticky notes
+item|Paintbrush|paintbrush
+item|Paint can|paint can
+item|Watercolor set|watercolor paint set
+item|Crayons|crayons
+item|Colored pencils
+item|Sketchbook
+item|Hammer|hammer
+item|Screwdriver|screwdriver
+item|Screwdriver set
+item|Wrench|wrench spanner
+item|Pliers|pliers
+item|Drill|power drill
+item|Saw|hand saw
+item|Tape measure|tape measure
+item|Spirit level
+item|Utility knife|box cutter knife
+item|Screws|screws and bolts
+item|Nails|nails
+item|Nuts and bolts
+item|Sandpaper
+item|Soldering iron
+item|Multimeter
+item|Glue gun|hot glue gun
+item|Duct tape|duct tape
+item|Zip ties|cable ties
+item|Rope|rope
+item|Chain|metal chain
+item|Padlock|padlock
+item|Ladder|ladder
+item|Garden hose|garden hose
+item|Watering can
+item|Gardening gloves|gardening gloves
+item|Shovel|shovel
+item|Rake|rake
+item|Plant pot|flower pot
+item|Houseplant|potted plant
+item|Seeds|packet of seeds
+item|Fertilizer
+item|Broom|broom
+item|Mop|mop
+item|Vacuum cleaner|vacuum cleaner
+item|Cleaning spray|cleaning spray bottle
+item|Sponge|sponge
+item|Dish soap
+item|Laundry detergent|laundry detergent
+item|Trash bags|trash bags roll
+item|Paper towels|paper towel roll
+item|Toilet paper|toilet paper rolls
+item|Towel|towel
+item|Bath mat
+item|Bedsheet|bed sheet
+item|Pillow|pillow
+item|Blanket|blanket
+item|Duvet|duvet comforter
+item|Curtain|curtains
+item|Rug|rug carpet
+item|Cushion|cushion
+item|Tablecloth
+item|T-shirt|t-shirt
+item|Shirt|shirt
+item|Jeans|jeans
+item|Trousers|trousers
+item|Shorts|shorts
+item|Dress|dress
+item|Skirt|skirt
+item|Sweater|sweater jumper
+item|Hoodie|hoodie
+item|Jacket|jacket
+item|Coat|winter coat
+item|Raincoat|raincoat
+item|Suit|suit jacket
+item|Tie|necktie
+item|Scarf|scarf
+item|Gloves|gloves
+item|Hat|hat
+item|Cap|baseball cap
+item|Beanie|knit beanie
+item|Socks|socks
+item|Underwear
+item|Pajamas|pajamas
+item|Swimsuit|swimsuit
+item|Belt|belt
+item|Sunglasses|sunglasses
+item|Eyeglasses|eyeglasses
+item|Sneakers|sneakers
+item|Shoes|shoes
+item|Boots|boots
+item|Sandals|sandals
+item|Slippers|slippers
+item|High heels
+item|Umbrella|umbrella
+item|Necklace|necklace
+item|Ring|ring jewelry
+item|Earrings|earrings
+item|Bracelet|bracelet
+item|Brooch
+item|Hair dryer|hair dryer
+item|Hairbrush|hairbrush
+item|Comb|comb
+item|Razor|razor
+item|Electric shaver
+item|Toothbrush|toothbrush
+item|Toothpaste
+item|Perfume|perfume bottle
+item|Lipstick|lipstick
+item|Makeup palette|makeup palette
+item|Nail polish|nail polish bottle
+item|Shampoo|shampoo bottle
+item|Soap|bar of soap
+item|Lotion|lotion bottle
+item|Sunscreen|sunscreen bottle
+item|Medicine|medicine pills bottle
+item|Pill bottle|pill bottle
+item|Bandages|adhesive bandages
+item|Thermometer|thermometer
+item|Blood pressure monitor
+item|Vitamins|vitamin bottle
+item|Mug|coffee mug
+item|Cup|cup
+item|Glass|drinking glass
+item|Wine glass|wine glass
+item|Bottle|bottle
+item|Water bottle|water bottle
+item|Thermos|thermos flask
+item|Plate|plate
+item|Bowl|bowl
+item|Cutlery|cutlery set forks knives spoons
+item|Fork|fork
+item|Knife|kitchen knife
+item|Spoon|spoon
+item|Chopsticks
+item|Frying pan|frying pan
+item|Saucepan|saucepan pot with handle
+item|Cooking pot|cooking pot
+item|Pressure cooker
+item|Baking tray|baking tray
+item|Cake pan|cake tin
+item|Mixing bowl
+item|Cutting board|cutting board
+item|Colander
+item|Whisk|whisk
+item|Spatula|spatula
+item|Ladle
+item|Rolling pin
+item|Peeler
+item|Grater
+item|Can opener
+item|Bottle opener
+item|Corkscrew
+item|Measuring cup
+item|Kettle|electric kettle
+item|Toaster|toaster
+item|Blender|blender
+item|Coffee maker|coffee maker
+item|Espresso machine
+item|Microwave|microwave oven
+item|Rice cooker|rice cooker
+item|Air fryer|air fryer
+item|Food processor
+item|Stand mixer
+item|Teapot|teapot
+item|Tea bags|box of tea bags
+item|Coffee beans|bag of coffee
+item|Spice jar|spice jar
+item|Canned food|tin can of food
+item|Pasta|package of pasta
+item|Rice|bag of rice
+item|Flour
+item|Sugar
+item|Cereal box|cereal box
+item|Snacks|snack packets
+item|Chocolate|chocolate bar
+item|Olive oil|bottle of olive oil
+item|Sauce bottle
+item|Honey jar|jar of honey
+item|Water cooler
+item|Food container|plastic food container
+item|Lunchbox
+item|Toy|toy
+item|Teddy bear|teddy bear
+item|Doll|doll
+item|Action figure
+item|Toy car|toy car
+item|Building blocks|toy building blocks
+item|Puzzle|jigsaw puzzle
+item|Board game|board game box
+item|Playing cards|deck of playing cards
+item|Dice|dice
+item|Chess set|chess set
+item|Rubik's cube
+item|Football|soccer ball
+item|Basketball|basketball
+item|Tennis racket|tennis racket
+item|Tennis ball
+item|Badminton racket
+item|Cricket bat|cricket bat
+item|Baseball glove
+item|Yoga mat|yoga mat
+item|Dumbbell|dumbbell
+item|Resistance bands
+item|Jump rope
+item|Skateboard|skateboard
+item|Bicycle|bicycle
+item|Bicycle helmet|bicycle helmet
+item|Bike pump
+item|Roller skates
+item|Fishing rod|fishing rod
+item|Tent|camping tent
+item|Sleeping bag|sleeping bag
+item|Camping stove
+item|Hiking boots
+item|Life jacket
+item|Swim goggles
+item|Guitar|acoustic guitar
+item|Ukulele
+item|Violin|violin
+item|Keyboard piano|electronic keyboard piano
+item|Harmonica
+item|Flute
+item|Drum|drum
+item|Sheet music
+item|Vinyl record|vinyl record
+item|CD|compact disc
+item|DVD|DVD case
+item|Cassette tape
+item|Video game|video game case
+item|Baby bottle|baby bottle
+item|Pacifier
+item|Diapers|diapers pack
+item|Baby clothes
+item|Stroller|baby stroller
+item|Pet food|bag of pet food
+item|Dog leash|dog leash
+item|Pet bowl
+item|Cat toy
+item|Dog toy
+item|Frame|picture frame
+item|Painting|painting artwork
+item|Vase|vase
+item|Mirror|mirror
+item|Statue|figurine statue
+item|Trophy|trophy cup
+item|Medal|medal
+item|Souvenir
+item|Ornament|christmas ornament
+item|Christmas lights|string lights
+item|Gift wrap|wrapping paper roll
+item|Balloon|balloons
+item|Candle holder
+item|Incense
+item|Wall clock
+item|Coin|coins
+item|Banknote|banknotes cash
+item|Piggy bank
+item|Lock|door lock
+item|Door handle
+item|Hinge
+item|Light switch
+item|Fuse|electrical fuses
+item|Plug|electrical plug
+item|Adapter|travel adapter
+item|Fan|electric fan
+item|Heater|space heater
+item|Iron|clothes iron
+item|Ironing board
+item|Sewing machine|sewing machine
+item|Thread|spool of thread
+item|Needle|sewing needles
+item|Buttons|buttons
+item|Yarn|ball of yarn
+item|Fabric|fabric roll
+item|Zipper
+item|Hanger|clothes hanger
+item|Clothespins|clothes pegs
+item|Shopping bag|shopping bag
+item|Reusable bag
+item|Lighter|lighter
+item|Matches|box of matches
+item|Smoke detector
+item|Fire extinguisher|fire extinguisher
+item|Safety goggles
+item|Work gloves
+item|Face mask|face mask
+item|Hand sanitizer
+item|Tissues|box of tissues
+item|Cotton pads
+item|Mouthwash
+item|Dental floss
+item|Hair clips
+item|Hair ties
+item|Wig
+item|Shoe polish
+item|Shoe brush
+item|Stuffed animal
+item|Sticker sheet
+item|Poster|poster
+item|Map|folded map
+item|Clipboard
+item|Whiteboard marker
+item|Name tag
+item|Badge|id badge lanyard
+item|Business cards
+item|Certificate|certificate document
+item|Diploma
+item|Contract|signed contract
+item|Receipts
+item|Bills|utility bills
+item|Manual|instruction manual booklet
+item|User manual
+item|Warranty card
+item|Product box|retail product packaging box
+item|Electronics box|electronics retail box
