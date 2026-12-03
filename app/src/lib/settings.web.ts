@@ -58,3 +58,48 @@ export async function getLocalAi(): Promise<boolean> {
 export async function setLocalAi(on: boolean) {
   set(KEY_LOCAL_AI, on ? 'on' : 'off');
 }
+
+const KEY_SHARP = 'findnow.sharpCutouts';
+const KEY_SHARP_RUNNING = 'findnow.sharpRunning';
+
+/** Sharper cut-outs use a bigger model (48 MB download, ~1 GB of memory while it works). On unless the user or a crash turned it off. */
+export function sharpCutoutsOn(): boolean {
+  try {
+    return localStorage.getItem(KEY_SHARP) !== 'off';
+  } catch {
+    return true;
+  }
+}
+export async function getSharpCutouts(): Promise<boolean> {
+  return sharpCutoutsOn();
+}
+export async function setSharpCutouts(on: boolean) {
+  try {
+    localStorage.setItem(KEY_SHARP, on ? 'on' : 'off');
+    localStorage.removeItem(KEY_SHARP_RUNNING);
+  } catch {
+    // not critical
+  }
+}
+/** Crash guard: if the page died while the big model was running (a phone ran out of memory), switch it off for good. */
+export function beginSharpRun(): boolean {
+  try {
+    if (localStorage.getItem(KEY_SHARP_RUNNING)) {
+      localStorage.setItem(KEY_SHARP, 'off');
+      localStorage.removeItem(KEY_SHARP_RUNNING);
+      return false;
+    }
+    if (localStorage.getItem(KEY_SHARP) === 'off') return false;
+    localStorage.setItem(KEY_SHARP_RUNNING, String(Date.now()));
+  } catch {
+    // storage unavailable: just run
+  }
+  return true;
+}
+export function endSharpRun() {
+  try {
+    localStorage.removeItem(KEY_SHARP_RUNNING);
+  } catch {
+    // not critical
+  }
+}

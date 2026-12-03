@@ -7,6 +7,7 @@ import { idbGet } from './idb';
 import { bitmapFromBlob } from './bitmap';
 import { saveBlobPhoto } from './photos';
 import { friendlyLabel, isHiddenLabel } from './labels';
+import { beginSharpRun, endSharpRun } from './settings.web';
 
 export const localMlSupported = typeof WebAssembly !== 'undefined' && typeof createImageBitmap !== 'undefined';
 
@@ -39,7 +40,7 @@ const sessions = new Map<string, Promise<any>>();
 function session(file: string): Promise<any> {
   let p = sessions.get(file);
   if (!p) {
-    p = loadOrt().then((ort) => ort.InferenceSession.create(`${BASE}/models/${file}`, { executionProviders: ['wasm'], logSeverityLevel: 3 }));
+    p = loadOrt().then((ort) => ort.InferenceSession.create(`${BASE}/models/${file}`, { executionProviders: ['wasm'], logSeverityLevel: 3, ...(file === ISNET ? { enableCpuMemArena: false, enableMemPattern: false } : {}) }));
     p.catch(() => sessions.delete(file));
     sessions.set(file, p);
   }
@@ -340,7 +341,7 @@ const ISNET = 'isnet-general-use-int8.onnx';
 /** Saliency map (0-1, S*S) for a photo canvas. 'best' uses ISNet (1024 px, crisp edges); 'fast' uses U²-Net small. */
 async function saliency(photo: HTMLCanvasElement, quality: CutoutQuality): Promise<{ map: Float32Array; S: number }> {
   const ort = await loadOrt();
-  let useBest = quality === 'best';
+  let useBest = quality === 'best' && beginSharpRun();
   if (useBest) {
     try {
       const S = 1024;
@@ -354,8 +355,10 @@ async function saliency(photo: HTMLCanvasElement, quality: CutoutQuality): Promi
       const data = new Float32Array(3 * plane);
       for (let i = 0; i < plane; i++) for (let k = 0; k < 3; k++) data[k * plane + i] = px[i * 4 + k] / 255 - 0.5;
       const out = await runLocked(ISNET, sess, { [sess.inputNames[0]]: new ort.Tensor('float32', data, [1, 3, S, S]) });
+      endSharpRun();
       return { map: normalise(out[sess.outputNames[0]].data as Float32Array), S };
     } catch (e) {
+      endSharpRun();
       console.warn('ISNet failed, using the small model', e);
       sessions.delete(ISNET);
       useBest = false;
