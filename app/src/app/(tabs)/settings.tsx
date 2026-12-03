@@ -15,7 +15,7 @@ import { useQuery } from '@/db';
 import { useTheme } from '@/hooks/use-theme';
 import { exportBackupZip, importBackupFile } from '@/lib/bundle';
 import { shareInventoryCsv, shareInventoryJson } from '@/lib/exchange';
-import { getLastBackup, getLocalAi, requestPersistentStorage, setLocalAi } from '@/lib/settings';
+import { getLastBackup, getLocalAi, getSharpCutouts, requestPersistentStorage, setLocalAi, setSharpCutouts } from '@/lib/settings';
 import { dialog } from '@/lib/dialog';
 import { demoSupported, loadDemo } from '@/lib/demo';
 import { localMlSupported } from '@/lib/ml';
@@ -85,6 +85,7 @@ export default function SettingsScreen() {
   const [lastBackup, setLastBackupState] = useState<number | null>(null);
   const [persisted, setPersisted] = useState<boolean | null>(null);
   const [localAi, setLocalAiState] = useState(true);
+  const [sharp, setSharp] = useState(true);
   const [personDraft, setPersonDraft] = useState('');
   const { data: people } = useQuery(() => listPeople(), []);
   const { data: activity } = useQuery(() => recentActivity(12), []);
@@ -100,6 +101,7 @@ export default function SettingsScreen() {
   useEffect(() => {
     getLastBackup().then(setLastBackupState);
     getLocalAi().then(setLocalAiState);
+    getSharpCutouts().then(setSharp);
     requestPersistentStorage().then(setPersisted);
   }, []);
 
@@ -145,7 +147,7 @@ export default function SettingsScreen() {
             <Row
               icon="sparkles"
               title="Names and cut-outs"
-              subtitle="Free, no account or key. Reads the photo and any printed text right here in your browser, and nothing is uploaded. Downloads about 25 MB the first time."
+              subtitle="Free, no account or key. Reads the photo and any printed text right here in your browser, and nothing is uploaded. Downloads about 25 MB the first time (a few more if it needs to recognise something unusual)."
               right={
                 <Switch
                   trackColor={{ true: theme.accent, false: theme.backgroundSelected }}
@@ -154,6 +156,22 @@ export default function SettingsScreen() {
                   onValueChange={(v) => {
                     setLocalAiState(v);
                     setLocalAi(v);
+                  }}
+                />
+              }
+            />
+            <Row
+              icon="scissors"
+              title="Sharper cut-outs"
+              subtitle="Cleaner edges around thin parts like handles and spokes. Downloads about 48 MB once and needs a recent phone. Turns itself off if your device runs out of memory."
+              right={
+                <Switch
+                  trackColor={{ true: theme.accent, false: theme.backgroundSelected }}
+                  thumbColor={theme.onAccent === '#FFFFFF' ? '#FFFFFF' : '#000000'}
+                  value={sharp}
+                  onValueChange={(v) => {
+                    setSharp(v);
+                    setSharpCutouts(v);
                   }}
                 />
               }

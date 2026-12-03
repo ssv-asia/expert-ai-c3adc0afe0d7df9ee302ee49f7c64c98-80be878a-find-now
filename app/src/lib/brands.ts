@@ -12,6 +12,18 @@ export const BRANDS: string[] = [
   'Oakley', 'Yeti', 'Hydro Flask', 'Stanley', 'Thermos', 'Tupperware', 'IKEA', 'Lego', 'Hasbro', 'Mattel', 'Fisher-Price', 'Crayola',
   'Moleskine', 'Pilot', 'Parker', 'Pelikan', 'Staedtler', 'Faber-Castell', 'Sharpie', 'Scotch', '3M', 'Duracell', 'Energizer', 'Eneloop',
   'Arduino', 'Raspberry Pi', 'Fluke', 'Victorinox', 'Leatherman', 'Maglite', 'Petzl', 'Osprey', 'Garmin', 'Suunto', 'Polar', 'Coros',
+  // Household, food, health and personal care
+  'Tide', 'Persil', 'Ariel', 'Omo', 'Downy', 'Lenor', 'Clorox', 'Lysol', 'Dettol', 'Harpic', 'Domestos', 'Dawn',
+  'Palmolive', 'Colgate', 'Crest', 'Sensodyne', 'Listerine', 'Head & Shoulders', 'Pantene', 'Dove', 'Nivea', 'Vaseline', 'Neutrogena',
+  'Johnson\'s', 'Pampers', 'Huggies', 'Kleenex', 'Bounty', 'Charmin', 'Ziploc', 'Reynolds', 'Swiffer', 'Windex', 'Mr Muscle',
+  'Tums', 'Advil', 'Tylenol', 'Panadol', 'Nurofen', 'Aspirin', 'Bayer', 'Pfizer', 'Band-Aid', 'Vicks', 'Strepsils', 'Rennie', 'Gaviscon',
+  'Nestle', 'Nescafe', 'Lipton', 'Tetley', 'Twinings', 'Heinz', 'Kellogg\'s', 'Quaker', 'Barilla', 'Maggi', 'Knorr', 'Pepsi', 'Coca-Cola',
+  'Oreo', 'Cadbury', 'Nutella', 'Lindt', 'Bisquick', 'Pringles', 'Lay\'s', 'Red Bull', 'Evian', 'Camelbak', 'Nalgene', 'Brita',
+  'Oster', 'Hamilton Beach', 'Cuisinart', 'Breville', 'Russell Hobbs', 'Morphy Richards', 'Kenwood', 'Smeg', 'Miele', 'Whirlpool', 'Electrolux',
+  'Hoover', 'Bissell', 'Roomba', 'iRobot', 'Rubbermaid', 'Sterilite', 'Lock & Lock', 'Pyrex', 'Corelle', 'Le Creuset', 'Lodge',
+  'Craftsman', 'Klein', 'Irwin', 'Loctite', 'Rust-Oleum', 'Behr', 'Dulux', 'Sherwin-Williams', 'Command',
+  'Epson', 'Canon', 'Hasselblad', 'Pentax', 'Ricoh', 'Blackmagic', 'Elgato', 'Wacom', 'Kindle', 'Roku', 'Chromecast', 'Alexa',
+  'Caterpillar', 'John Deere', 'Husqvarna', 'Stihl', 'Honda', 'Toyota', 'Castrol', 'Michelin', 'Shimano',   'Schwinn', 'Wilson', 'Spalding', 'Babolat', 'Yonex', 'Callaway', 'TaylorMade', 'Titleist', 'Decathlon', 'Coleman', 'Marmot',
   'Tamron', 'Sigma', 'Zeiss', 'Manfrotto', 'Peak Design', 'Rode', 'Shure', 'Yamaha', 'Roland', 'Fender', 'Gibson', 'Ibanez', 'Korg',
 ];
 
