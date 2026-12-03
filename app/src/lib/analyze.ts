@@ -30,6 +30,10 @@ const has = (g: Guess, words: string[]) => words.some((w) => g.label.split(',').
 export function kindFromGuesses(guesses: Guess[]): NodeKind | null {
   for (const g of guesses) {
     if (g.p < 0.12) continue;
+    if (g.group === 'room' && g.p >= 0.15) return 'room';
+    if (g.group === 'container') return 'container';
+    if (g.group === 'furniture') return 'furniture';
+    if (g.group === 'item') return null;
     if (has(g, ROOM) && g.p >= 0.15) return 'room';
     if (has(g, CONTAINER)) return 'container';
     if (has(g, FURNITURE)) return 'furniture';
@@ -40,13 +44,17 @@ export function kindFromGuesses(guesses: Guess[]): NodeKind | null {
 export async function analyzePhoto(uri: string, parentKind: NodeKind | null): Promise<Analysis> {
   const fallback = defaultChildKind(parentKind);
   if (!localMlSupported) return { kind: fallback, kindSource: 'default', name: null, tags: [], objects: [] };
-  const [guessesR, objectsR, textR] = await Promise.allSettled([classifyTopK(uri, 5), findObjects(uri), readText(uri)]);
-  const guesses = guessesR.status === 'fulfilled' ? guessesR.value : [];
+  const [objectsR, textR] = await Promise.allSettled([findObjects(uri), readText(uri)]);
   const found = objectsR.status === 'fulfilled' ? objectsR.value : { blobs: [], coverage: 0 };
+  // Name the main object by itself (cropped out of the clutter), not the whole scene.
+  const main = found.blobs[0];
+  const focus = main && main.area >= 0.04 && main.area < 0.7 ? main : undefined;
+  const guessesR = await Promise.allSettled([classifyTopK(uri, 5, focus)]);
+  const guesses = guessesR[0].status === 'fulfilled' ? guessesR[0].value : [];
   const lines = textR.status === 'fulfilled' ? textR.value : [];
 
   const top = guesses[0];
-  const category = top && top.p >= 0.12 && top.name ? top.name : null;
+  const category = top && top.p >= 0.2 && top.name ? top.name : null;
   const composed = composeName(category, lines);
 
   let kind: NodeKind | null = kindFromGuesses(guesses);

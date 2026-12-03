@@ -1,10 +1,12 @@
 // On-device models for the web build. Everything runs in the browser; nothing is uploaded.
-//   - Name suggestions: MobileNetV2 (int8, 3.7 MB), the 1000 everyday ImageNet categories.
-//   - Cut-outs: U²-Net small (4.6 MB), which separates the main object from the background.
+//   - Names: EfficientNet-Lite4 (int8, 13 MB, 1000 everyday categories) blended with CLIP ViT-B/32 (int8, 88 MB,
+//     open vocabulary, fetched only when the first model is unsure and cached afterwards).
+//   - Cut-outs: ISNet (int8, 48 MB, sharp edges) with U²-Net small (4.6 MB) as the instant first pass and fallback.
 // Runtime: onnxruntime-web (WASM, ~11 MB), loaded from our own /ort folder, and only when first needed.
 import { idbGet } from './idb';
 import { bitmapFromBlob } from './bitmap';
 import { saveBlobPhoto } from './photos';
+import { friendlyLabel, isHiddenLabel } from './labels';
 
 export const localMlSupported = typeof WebAssembly !== 'undefined' && typeof createImageBitmap !== 'undefined';
 
@@ -20,7 +22,8 @@ function loadOrt(): Promise<any> {
       const ort = (window as any).ort;
       ort.env.wasm.wasmPaths = `${BASE}/ort/`;
       ort.env.wasm.numThreads = 1; // multi-threading needs cross-origin isolation, which static hosting cannot provide
-      ort.env.wasm.proxy = false;
+      ort.env.wasm.proxy = true; // run the model in a worker so the screen never freezes while it thinks
+      ort.env.logLevel = 'error';
       resolve(ort);
     };
     s.onerror = () => {
@@ -36,7 +39,7 @@ const sessions = new Map<string, Promise<any>>();
 function session(file: string): Promise<any> {
   let p = sessions.get(file);
   if (!p) {
-    p = loadOrt().then((ort) => ort.InferenceSession.create(`${BASE}/models/${file}`, { executionProviders: ['wasm'] }));
+    p = loadOrt().then((ort) => ort.InferenceSession.create(`${BASE}/models/${file}`, { executionProviders: ['wasm'], logSeverityLevel: 3 }));
     p.catch(() => sessions.delete(file));
     sessions.set(file, p);
   }
@@ -94,39 +97,171 @@ function labels(): Promise<string[]> {
   return labelsPromise;
 }
 
-function tidyLabel(raw: string): string {
-  const first = raw.split(',')[0].trim();
-  return first.charAt(0).toUpperCase() + first.slice(1);
+export type Guess = { name: string; label: string; p: number; group?: 'room' | 'furniture' | 'container' | 'item' };
+
+const EFF = 'efficientnet-lite4-int8.onnx';
+const CLIP = 'clip-vit-b32-vision-int8.onnx';
+type Box = { x: number; y: number; w: number; h: number };
+
+/** A square view of the picture at the given size: the centre, or a region (fractions, made square with a margin). */
+function squareView(bmp: ImageBitmap, size: number, focus?: Box, flip = false): HTMLCanvasElement {
+  let sx = 0, sy = 0, sw = bmp.width, sh = bmp.height;
+  if (focus) {
+    const cxm = (focus.x + focus.w / 2) * bmp.width, cym = (focus.y + focus.h / 2) * bmp.height;
+    const side = Math.min(Math.max(focus.w * bmp.width, focus.h * bmp.height) * 1.15, Math.max(bmp.width, bmp.height));
+    sw = sh = side;
+    sx = Math.min(Math.max(0, cxm - side / 2), Math.max(0, bmp.width - side));
+    sy = Math.min(Math.max(0, cym - side / 2), Math.max(0, bmp.height - side));
+    sw = Math.min(sw, bmp.width - sx);
+    sh = Math.min(sh, bmp.height - sy);
+    const m = Math.min(sw, sh);
+    sw = sh = m;
+  } else {
+    const side = Math.min(bmp.width, bmp.height);
+    sx = (bmp.width - side) / 2;
+    sy = (bmp.height - side) / 2;
+    sw = sh = side;
+  }
+  const c = canvasOf(size, size);
+  const g = c.getContext('2d', { willReadFrequently: true })!;
+  g.imageSmoothingQuality = 'high';
+  if (flip) { g.translate(size, 0); g.scale(-1, 1); }
+  g.drawImage(bmp, sx, sy, sw, sh, 0, 0, size, size);
+  return c;
 }
 
-export type Guess = { name: string; label: string; p: number };
+async function effProbs(bmp: ImageBitmap, focus?: Box): Promise<Float32Array> {
+  const [ort, sess] = await Promise.all([loadOrt(), session(EFF)]);
+  const views = [squareView(bmp, 224), squareView(bmp, 224, undefined, true), ...(focus ? [squareView(bmp, 224, focus), squareView(bmp, 224, focus, true)] : [])];
+  const acc = new Float32Array(1000);
+  for (const v of views) {
+    const px = v.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, 224, 224).data;
+    const data = new Float32Array(224 * 224 * 3);
+    for (let i = 0; i < 224 * 224; i++) for (let k = 0; k < 3; k++) data[i * 3 + k] = (px[i * 4 + k] - 127) / 128;
+    const out = await runLocked(EFF, sess, { [sess.inputNames[0]]: new ort.Tensor('float32', data, [1, 224, 224, 3]) });
+    const p = out[sess.outputNames[0]].data as Float32Array; // already softmax
+    // The focused views count double: they are the object without the clutter around it.
+    const w = views.length > 2 && v !== views[0] && v !== views[1] ? 2 : 1;
+    for (let i = 0; i < 1000; i++) acc[i] += p[i] * w;
+  }
+  const total = acc.reduce((a, b) => a + b, 0) || 1;
+  for (let i = 0; i < 1000; i++) acc[i] /= total;
+  return acc;
+}
 
-/** The model's top guesses for the picture (raw ImageNet label text kept for kind detection). */
-export async function classifyTopK(url: string, k = 5): Promise<Guess[]> {
-  const [ort, sess, names, bmp] = await Promise.all([loadOrt(), session('mobilenetv2-12-int8.onnx'), labels(), bitmapFrom(url)]);
-  const size = 224;
-  const side = Math.min(bmp.width, bmp.height);
-  const c = canvasOf(size, size);
-  const ctx = c.getContext('2d', { willReadFrequently: true })!;
-  ctx.drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, size, size);
-  bmp.close?.();
-  const input = new ort.Tensor('float32', toNchw(ctx.getImageData(0, 0, size, size).data, size, false), [1, 3, size, size]);
-  const out = await runLocked('mobilenetv2-12-int8.onnx', sess, { [sess.inputNames[0]]: input });
-  const logits = out[sess.outputNames[0]].data as Float32Array;
-  let maxLogit = -Infinity;
-  for (let i = 0; i < logits.length; i++) maxLogit = Math.max(maxLogit, logits[i]);
-  let sum = 0;
-  for (let i = 0; i < logits.length; i++) sum += Math.exp(logits[i] - maxLogit);
-  return Array.from(logits, (v, i) => ({ i, p: Math.exp(v - maxLogit) / sum }))
-    .sort((x, y) => y.p - x.p)
-    .slice(0, k)
-    .map(({ i, p }) => ({ name: tidyLabel(names[i] ?? ''), label: (names[i] ?? '').toLowerCase(), p }));
+// ---- open-vocabulary naming (CLIP) ----------------------------------------------------------------------
+// Handles things the 1000-category model has never heard of (an action camera, a power bank, a first-aid kit).
+// The picture is compared with the text of ~1400 household names whose vectors were worked out ahead of time.
+type Vocab = { n: string[]; g: ('room' | 'furniture' | 'container' | 'item')[]; dim: number; emb: Float32Array };
+let vocabPromise: Promise<Vocab> | null = null;
+function vocab(): Promise<Vocab> {
+  vocabPromise ??= fetch(`${BASE}/models/clip-vocab.json`)
+    .then((r) => r.json())
+    .then((j) => {
+      const bin = atob(j.data);
+      const emb = new Float32Array(bin.length);
+      for (let i = 0; i < bin.length; i++) { const v = bin.charCodeAt(i); emb[i] = (v > 127 ? v - 256 : v) * j.scale; }
+      return { n: j.n, g: j.g, dim: j.dim, emb };
+    });
+  vocabPromise.catch(() => { vocabPromise = null; });
+  return vocabPromise;
+}
+
+const CLIP_MEAN = [0.48145466, 0.4578275, 0.40821073];
+const CLIP_STD = [0.26862954, 0.26130258, 0.27577711];
+
+async function clipProbs(bmp: ImageBitmap, focus?: Box): Promise<{ p: Float32Array; v: Vocab }> {
+  const [ort, sess, v] = await Promise.all([loadOrt(), session(CLIP), vocab()]);
+  const views = [squareView(bmp, 224), ...(focus ? [squareView(bmp, 224, focus)] : [])];
+  const acc = new Float32Array(v.n.length);
+  for (const view of views) {
+    const px = view.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, 224, 224).data;
+    const plane = 224 * 224;
+    const data = new Float32Array(3 * plane);
+    for (let i = 0; i < plane; i++) for (let k = 0; k < 3; k++) data[k * plane + i] = (px[i * 4 + k] / 255 - CLIP_MEAN[k]) / CLIP_STD[k];
+    const out = await runLocked(CLIP, sess, { [sess.inputNames[0]]: new ort.Tensor('float32', data, [1, 3, 224, 224]) });
+    const e = out[sess.outputNames[0]].data as Float32Array;
+    let norm = 0;
+    for (let i = 0; i < v.dim; i++) norm += e[i] * e[i];
+    norm = Math.sqrt(norm) || 1;
+    const logits = new Float32Array(v.n.length);
+    let max = -Infinity;
+    for (let t = 0; t < v.n.length; t++) {
+      let d = 0;
+      for (let i = 0; i < v.dim; i++) d += e[i] * v.emb[t * v.dim + i];
+      logits[t] = (100 * d) / norm;
+      if (logits[t] > max) max = logits[t];
+    }
+    let sum = 0;
+    for (let t = 0; t < logits.length; t++) { logits[t] = Math.exp(logits[t] - max); sum += logits[t]; }
+    for (let t = 0; t < logits.length; t++) acc[t] += logits[t] / sum / views.length;
+  }
+  return { p: acc, v };
+}
+
+let clipWarm: Promise<unknown> | null = null;
+/** Start fetching the open-vocabulary model (88 MB, cached on the device after the first time). */
+export function warmUpClip() {
+  clipWarm ??= Promise.all([session(CLIP), vocab()]).catch(() => { clipWarm = null; });
+  return clipWarm;
+}
+const withTimeout = <T,>(p: Promise<T>, ms: number): Promise<T | null> => Promise.race([p, new Promise<null>((r) => setTimeout(() => r(null), ms))]);
+
+/**
+ * The best guesses for what is in the picture.
+ * First the 1000-category model (fast, precise on things it knows). If it is unsure, the open-vocabulary model is
+ * asked too and the two are blended, so unusual things still get a sensible name.
+ */
+export async function classifyTopK(url: string, k = 5, focus?: Box): Promise<Guess[]> {
+  const [names, bmp] = await Promise.all([labels(), bitmapFrom(url)]);
+  try {
+    const pe = await effProbs(bmp, focus);
+    let top = 0;
+    for (let i = 0; i < 1000; i++) if (!isHiddenLabel(names[i] ?? '') && pe[i] > top) top = pe[i];
+
+    // Blend with CLIP when the first model is unsure. Never makes the user wait on the big download.
+    let blended: Map<string, { name: string; label: string; p: number; group?: Guess['group'] }> | null = null;
+    if (top < 0.85) {
+      const ready = await withTimeout(clipProbs(bmp, focus), clipWarm ? 20000 : 4000).catch(() => null);
+      warmUpClip();
+      if (ready) {
+        blended = new Map();
+        const { p, v } = ready;
+        const lowIndex = new Map<string, number>();
+        v.n.forEach((n, i) => lowIndex.set(n.toLowerCase(), i));
+        const add = (key: string, name: string, pp: number, group?: Guess['group']) => {
+          const cur = blended!.get(key);
+          if (cur) cur.p += pp; else blended!.set(key, { name, label: key, p: pp, group });
+        };
+        for (let t = 0; t < v.n.length; t++) if (p[t] > 0.002) add(v.n[t].toLowerCase(), v.n[t], 0.5 * p[t], v.g[t]);
+        for (let i = 0; i < 1000; i++) {
+          if (pe[i] < 0.002 || isHiddenLabel(names[i] ?? '')) continue;
+          const friendly = friendlyLabel(names[i] ?? '');
+          const ti = lowIndex.get(friendly.toLowerCase());
+          add(friendly.toLowerCase(), friendly, 0.5 * pe[i], ti != null ? v.g[ti] : undefined);
+        }
+      }
+    }
+    if (blended) {
+      return Array.from(blended.values()).sort((a, b) => b.p - a.p).slice(0, k);
+    }
+    const merged = new Map<string, Guess>();
+    for (let i = 0; i < 1000; i++) {
+      if (pe[i] < 0.002 || isHiddenLabel(names[i] ?? '')) continue;
+      const name = friendlyLabel(names[i] ?? '');
+      const cur = merged.get(name);
+      if (cur) cur.p += pe[i]; else merged.set(name, { name, label: (names[i] ?? '').toLowerCase(), p: pe[i] });
+    }
+    return Array.from(merged.values()).sort((a, b) => b.p - a.p).slice(0, k);
+  } finally {
+    bmp.close?.();
+  }
 }
 
 /** Best everyday-object name for the picture, or null if the model is not confident. */
 export async function classifyLocal(url: string): Promise<{ name: string; confidence: number } | null> {
   const [top] = await classifyTopK(url, 1);
-  if (!top || top.p < 0.12 || !top.name) return null;
+  if (!top || top.p < 0.2 || !top.name) return null;
   return { name: top.name, confidence: top.p };
 }
 
@@ -198,59 +333,144 @@ export async function cropToBlob(url: string, box: { x: number; y: number; w: nu
   return new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error('crop failed'))), 'image/jpeg', 0.9));
 }
 
+export type CutoutQuality = 'fast' | 'best';
+
+const ISNET = 'isnet-general-use-int8.onnx';
+
+/** Saliency map (0-1, S*S) for a photo canvas. 'best' uses ISNet (1024 px, crisp edges); 'fast' uses U²-Net small. */
+async function saliency(photo: HTMLCanvasElement, quality: CutoutQuality): Promise<{ map: Float32Array; S: number }> {
+  const ort = await loadOrt();
+  let useBest = quality === 'best';
+  if (useBest) {
+    try {
+      const S = 1024;
+      const sess = await session(ISNET);
+      const c = canvasOf(S, S);
+      const g = c.getContext('2d', { willReadFrequently: true })!;
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(photo, 0, 0, S, S);
+      const px = g.getImageData(0, 0, S, S).data;
+      const plane = S * S;
+      const data = new Float32Array(3 * plane);
+      for (let i = 0; i < plane; i++) for (let k = 0; k < 3; k++) data[k * plane + i] = px[i * 4 + k] / 255 - 0.5;
+      const out = await runLocked(ISNET, sess, { [sess.inputNames[0]]: new ort.Tensor('float32', data, [1, 3, S, S]) });
+      return { map: normalise(out[sess.outputNames[0]].data as Float32Array), S };
+    } catch (e) {
+      console.warn('ISNet failed, using the small model', e);
+      sessions.delete(ISNET);
+      useBest = false;
+    }
+  }
+  const S = 320;
+  const sess = await session('u2netp.onnx');
+  const c = canvasOf(S, S);
+  const g = c.getContext('2d', { willReadFrequently: true })!;
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(photo, 0, 0, S, S);
+  const out = await runLocked('u2netp.onnx', sess, { [sess.inputNames[0]]: new ort.Tensor('float32', toNchw(g.getImageData(0, 0, S, S).data, S, true), [1, 3, S, S]) });
+  return { map: normalise(out[sess.outputNames[0]].data as Float32Array), S };
+}
+
+function normalise(pred: Float32Array): Float32Array {
+  let lo = Infinity, hi = -Infinity;
+  for (let i = 0; i < pred.length; i++) { lo = Math.min(lo, pred[i]); hi = Math.max(hi, pred[i]); }
+  const range = hi - lo || 1;
+  const out = new Float32Array(pred.length);
+  for (let i = 0; i < pred.length; i++) out[i] = (pred[i] - lo) / range;
+  return out;
+}
+
+/** Zero out specks: keep only connected regions that are at least `minShare` of the biggest one. */
+function keepMainRegions(map: Float32Array, S: number, minShare = 0.12): Uint8Array {
+  const G = 256, step = S / G;
+  const on = new Uint8Array(G * G);
+  for (let gy = 0; gy < G; gy++) for (let gx = 0; gx < G; gx++) {
+    let acc = 0, n = 0;
+    for (let y = 0; y < step; y += Math.max(1, step >> 1)) for (let x = 0; x < step; x += Math.max(1, step >> 1)) { acc += map[((gy * step + y) | 0) * S + ((gx * step + x) | 0)]; n++; }
+    on[gy * G + gx] = acc / n > 0.5 ? 1 : 0;
+  }
+  const label = new Int32Array(G * G).fill(-1);
+  const sizes: number[] = [];
+  for (let st = 0; st < G * G; st++) {
+    if (!on[st] || label[st] >= 0) continue;
+    const id = sizes.length;
+    let size = 0;
+    const stack = [st];
+    label[st] = id;
+    while (stack.length) {
+      const cur = stack.pop()!;
+      size++;
+      const cx = cur % G, cy = (cur / G) | 0;
+      if (cx > 0 && on[cur - 1] && label[cur - 1] < 0) { label[cur - 1] = id; stack.push(cur - 1); }
+      if (cx < G - 1 && on[cur + 1] && label[cur + 1] < 0) { label[cur + 1] = id; stack.push(cur + 1); }
+      if (cy > 0 && on[cur - G] && label[cur - G] < 0) { label[cur - G] = id; stack.push(cur - G); }
+      if (cy < G - 1 && on[cur + G] && label[cur + G] < 0) { label[cur + G] = id; stack.push(cur + G); }
+    }
+    sizes.push(size);
+  }
+  const biggest = Math.max(0, ...sizes);
+  const keep = new Uint8Array(G * G);
+  for (let i = 0; i < G * G; i++) if (label[i] >= 0 && sizes[label[i]] >= biggest * minShare) keep[i] = 1;
+  // Grow the kept area a little so soft edges and fine detail (fur, handles) survive.
+  const grown = new Uint8Array(G * G);
+  for (let y = 0; y < G; y++) for (let x = 0; x < G; x++) {
+    let hit = 0;
+    for (let dy = -3; dy <= 3 && !hit; dy++) for (let dx = -3; dx <= 3; dx++) {
+      const nx = x + dx, ny = y + dy;
+      if (nx >= 0 && ny >= 0 && nx < G && ny < G && keep[ny * G + nx]) { hit = 1; break; }
+    }
+    grown[y * G + x] = hit;
+  }
+  return grown;
+}
+
 /** Make a transparent-background PNG of the main object in a stored photo. Returns its stored path. */
-export async function cutoutForPhoto(photoRel: string): Promise<string | null> {
+export async function cutoutForPhoto(photoRel: string, quality: CutoutQuality = 'best'): Promise<string | null> {
   const blob = await idbGet<Blob>('photos', photoRel);
   if (!blob) return null;
-  const [ort, sess, bmp] = await Promise.all([loadOrt(), session('u2netp.onnx'), bitmapFromBlob(blob)]);
+  const bmp = await bitmapFromBlob(blob);
 
-  // Work at a moderate size so phones stay quick; the mask is scaled up smoothly.
-  const scale = Math.min(1, 1024 / Math.max(bmp.width, bmp.height));
+  const scale = Math.min(1, 1280 / Math.max(bmp.width, bmp.height));
   const W = Math.max(1, Math.round(bmp.width * scale));
   const H = Math.max(1, Math.round(bmp.height * scale));
   const photo = canvasOf(W, H);
   const pctx = photo.getContext('2d', { willReadFrequently: true })!;
+  pctx.imageSmoothingQuality = 'high';
   pctx.drawImage(bmp, 0, 0, W, H);
   bmp.close?.();
 
-  const S = 320;
-  const small = canvasOf(S, S);
-  const sctx = small.getContext('2d', { willReadFrequently: true })!;
-  sctx.drawImage(photo, 0, 0, S, S);
-  const input = new ort.Tensor('float32', toNchw(sctx.getImageData(0, 0, S, S).data, S, true), [1, 3, S, S]);
-  const out = await runLocked('u2netp.onnx', sess, { [sess.inputNames[0]]: input });
-  const pred = out[sess.outputNames[0]].data as Float32Array; // fused saliency map, S*S
+  const { map, S } = await saliency(photo, quality);
+  const keep = keepMainRegions(map, S);
 
-  let lo = Infinity;
-  let hi = -Infinity;
-  for (let i = 0; i < pred.length; i++) { lo = Math.min(lo, pred[i]); hi = Math.max(hi, pred[i]); }
-  const range = hi - lo || 1;
+  // Mask -> canvas -> scaled to the photo smoothly (this gives naturally anti-aliased edges).
   const maskSmall = canvasOf(S, S);
   const mctx = maskSmall.getContext('2d')!;
   const md = mctx.createImageData(S, S);
-  for (let i = 0; i < pred.length; i++) {
-    const v = Math.round(((pred[i] - lo) / range) * 255);
+  for (let i = 0; i < map.length; i++) {
     md.data[i * 4] = md.data[i * 4 + 1] = md.data[i * 4 + 2] = 255;
-    md.data[i * 4 + 3] = v;
+    md.data[i * 4 + 3] = Math.round(map[i] * 255);
   }
   mctx.putImageData(md, 0, 0);
-
-  // Scale the mask up to photo size (smooth), then use its alpha as the photo's alpha.
   const maskFull = canvasOf(W, H);
   const fctx = maskFull.getContext('2d', { willReadFrequently: true })!;
   fctx.imageSmoothingQuality = 'high';
   fctx.drawImage(maskSmall, 0, 0, W, H);
   const maskPx = fctx.getImageData(0, 0, W, H).data;
   const img = pctx.getImageData(0, 0, W, H);
+  const G = 256;
   let minX = W, minY = H, maxX = -1, maxY = -1;
   for (let y = 0; y < H; y++) {
+    const gy = Math.min(G - 1, ((y / H) * G) | 0);
     for (let x = 0; x < W; x++) {
       const i = (y * W + x) * 4;
-      // Sharpen the soft saliency into a clean edge.
-      const a = maskPx[i + 3];
-      const alpha = a < 70 ? 0 : a > 190 ? 255 : Math.round(((a - 70) / 120) * 255);
-      img.data[i + 3] = alpha;
-      if (alpha > 128) {
+      const m = maskPx[i + 3] / 255;
+      // Smoothstep: crisp edge, no grey halo, soft 1-2 px transition.
+      const t = Math.min(1, Math.max(0, (m - 0.2) / 0.6));
+      let alpha = t * t * (3 - 2 * t);
+      if (!keep[gy * G + Math.min(G - 1, ((x / W) * G) | 0)]) alpha = 0;
+      const a8 = Math.round(alpha * 255);
+      img.data[i + 3] = a8;
+      if (a8 > 128) {
         if (x < minX) minX = x;
         if (x > maxX) maxX = x;
         if (y < minY) minY = y;
@@ -261,7 +481,6 @@ export async function cutoutForPhoto(photoRel: string): Promise<string | null> {
   if (maxX < 0) return null; // nothing found
   pctx.putImageData(img, 0, 0);
 
-  // Crop to the object with a small margin so tiles show it large.
   const mx = Math.round((maxX - minX) * 0.04) + 2;
   const my = Math.round((maxY - minY) * 0.04) + 2;
   const cx = Math.max(0, minX - mx);
@@ -275,11 +494,11 @@ export async function cutoutForPhoto(photoRel: string): Promise<string | null> {
 }
 
 // Handle for the browser tests and for debugging in the console.
-if (typeof window !== 'undefined') (window as any).__ml = { findObjects, classifyTopK };
+if (typeof window !== 'undefined') (window as any).__ml = { findObjects, classifyTopK, cutoutForPhoto, saveBlobPhoto, idbGet };
 
 /** Load the engine and both models in the background (while the camera is open) so the first photo is instant. */
 export function warmUpMl() {
-  session('mobilenetv2-12-int8.onnx').catch(() => {});
+  session(EFF).catch(() => {});
   session('u2netp.onnx').catch(() => {});
   labels().catch(() => {});
 }

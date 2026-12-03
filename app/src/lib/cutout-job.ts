@@ -8,8 +8,14 @@ import { getLocalAi } from './settings';
 export async function autoCutout(nodeId: string, photoRel: string) {
   try {
     if (!localMlSupported || !(await getLocalAi())) return;
-    const rel = await cutoutForPhoto(photoRel);
-    if (rel) await updateNode(nodeId, { cutout_uri: rel });
+    // Quick first pass so the tile looks right straight away, then the sharp one replaces it.
+    const quick = await cutoutForPhoto(photoRel, 'fast');
+    if (quick) await updateNode(nodeId, { cutout_uri: quick });
+    const sharp = await cutoutForPhoto(photoRel, 'best');
+    if (sharp) {
+      await updateNode(nodeId, { cutout_uri: sharp });
+      if (quick) deletePhotoFile(quick);
+    }
   } catch (e) {
     console.warn('cut-out failed', e);
   }
@@ -17,7 +23,7 @@ export async function autoCutout(nodeId: string, photoRel: string) {
 
 /** On demand (the Cut out button): returns true if a cut-out was made. */
 export async function makeCutoutNow(nodeId: string, photoRel: string, oldCutout: string | null): Promise<boolean> {
-  const rel = await cutoutForPhoto(photoRel);
+  const rel = await cutoutForPhoto(photoRel, 'best');
   if (!rel) return false;
   await updateNode(nodeId, { cutout_uri: rel });
   if (oldCutout) deletePhotoFile(oldCutout);

@@ -1,7 +1,9 @@
 // Offline support: once the app has been opened, it (and any model it has used) works without a connection.
 // Strategy: pages are network-first (so a new version shows up on the next visit), everything else is
 // cache-first with a quiet refresh in the background.
-const CACHE = 'findnow-v1';
+const CACHE = 'findnow-v2';
+// Big, never-changing files (models, engines): once cached they are never fetched again.
+const HEAVY = /\/(models|ort|ocr|zxing)\//;
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => {
@@ -32,6 +34,7 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(
     caches.open(CACHE).then(async (cache) => {
       const hit = await cache.match(req);
+      if (hit && HEAVY.test(url.pathname)) return hit;
       const refresh = fetch(req)
         .then((res) => {
           if (res.ok && res.status === 200) cache.put(req, res.clone());

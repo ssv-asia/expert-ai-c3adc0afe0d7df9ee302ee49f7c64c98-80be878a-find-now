@@ -8,13 +8,13 @@ export async function classifyLocal(_url: string): Promise<{ name: string; confi
 }
 
 /** Returns the stored path of a new cut-out image made from the stored photo, or null. */
-export async function cutoutForPhoto(_photoRel: string): Promise<string | null> {
+export async function cutoutForPhoto(_photoRel: string, _quality: 'fast' | 'best' = 'best'): Promise<string | null> {
   return null;
 }
 
-export type Guess = { name: string; label: string; p: number };
+export type Guess = { name: string; label: string; p: number; group?: 'room' | 'furniture' | 'container' | 'item' };
 export type Blob2 = { x: number; y: number; w: number; h: number; area: number };
-export async function classifyTopK(_url: string, _k = 5): Promise<Guess[]> {
+export async function classifyTopK(_url: string, _k = 5, _focus?: { x: number; y: number; w: number; h: number }): Promise<Guess[]> {
   return [];
 }
 export async function findObjects(_url: string): Promise<{ blobs: Blob2[]; coverage: number }> {
