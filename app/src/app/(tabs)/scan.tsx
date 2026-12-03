@@ -2,8 +2,8 @@ import '@/lib/zxing-local';
 import * as Haptics from 'expo-haptics';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useFocusEffect } from 'expo-router';
-import React, { useCallback, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 
 import { openNode } from '@/components/node-views';
 import { ThemedText } from '@/components/themed-text';
@@ -12,6 +12,8 @@ import { getNode } from '@/db/nodes';
 import { useTheme } from '@/hooks/use-theme';
 import { parseNodeQr } from '@/lib/qr';
 import { dialog } from '@/lib/dialog';
+import { pickPhoto } from '@/lib/pick-photo';
+import { scanQrFromPhoto } from '@/lib/qr-photo';
 
 export default function ScanScreen() {
   const theme = useTheme();
@@ -51,15 +53,30 @@ export default function ScanScreen() {
     setTimeout(() => (busy.current = false), 1500);
   }, []);
 
-  if (!perm) return <View style={{ flex: 1, backgroundColor: theme.background }} />;
-  if (!perm.granted) {
+  // Safari cannot always answer "is the camera allowed?"; show the buttons rather than a blank screen.
+  const [permWaited, setPermWaited] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setPermWaited(true), 1500);
+    return () => clearTimeout(t);
+  }, []);
+  const scanPhoto = async () => {
+    const uri = await pickPhoto({ camera: true });
+    if (!uri) return;
+    const text = await scanQrFromPhoto(uri);
+    if (text) onScan({ data: text });
+    else dialog('No QR code found', 'Try again with the label filling more of the photo.');
+  };
+
+  if (!perm && !(Platform.OS === 'web' && permWaited)) return <View style={{ flex: 1, backgroundColor: theme.background }} />;
+  if (!perm?.granted) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.background, justifyContent: 'center' }}>
         <EmptyState
           symbol="qrcode.viewfinder"
           title="Scan box labels"
           body="Allow camera access to scan QR labels and jump straight to a box.">
-          <Button title="Allow Camera" onPress={requestPerm} />
+          <Button title="Allow Camera" onPress={() => { requestPerm().catch(() => {}); }} />
+          {Platform.OS === 'web' ? <Button title="Scan from a photo" kind="secondary" onPress={scanPhoto} /> : null}
         </EmptyState>
       </View>
     );
@@ -85,6 +102,7 @@ export default function ScanScreen() {
           kind="secondary"
           onPress={() => setTorch((t) => !t)}
         />
+        {Platform.OS === 'web' ? <Button title="Scan from a photo" kind="secondary" onPress={scanPhoto} style={{ marginTop: 8 }} /> : null}
         <Text style={{ height: 90 }} />
       </View>
     </View>

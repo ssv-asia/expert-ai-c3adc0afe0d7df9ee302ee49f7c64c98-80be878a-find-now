@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import * as ImagePicker from 'expo-image-picker';
+import { pickPhoto } from '@/lib/pick-photo';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from '@/components/icon';
 import React, { useEffect, useState } from 'react';
@@ -67,16 +67,10 @@ export default function EditScreen() {
 
   const pick = async (source: 'camera' | 'library') => {
     try {
-      if (source === 'camera') {
-        const p = await ImagePicker.requestCameraPermissionsAsync();
-        if (!p.granted) return dialog('Camera access is off', 'Enable it in Settings to take a photo.');
-      }
-      const res =
-        source === 'camera'
-          ? await ImagePicker.launchCameraAsync({ quality: 0.9 })
-          : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.9 });
-      if (res.canceled || !res.assets?.[0]) return;
-      const rel = await savePhoto(res.assets[0].uri);
+      // pickPhoto must run straight from the tap (iOS Safari ignores a camera request that follows an await).
+      const uri = await pickPhoto({ camera: source === 'camera' });
+      if (!uri) return;
+      const rel = await savePhoto(uri);
       // Remove a photo chosen earlier in this same edit session but never saved.
       if (photo && photo !== oldPhoto) deletePhotoFile(photo);
       setPhoto(rel);

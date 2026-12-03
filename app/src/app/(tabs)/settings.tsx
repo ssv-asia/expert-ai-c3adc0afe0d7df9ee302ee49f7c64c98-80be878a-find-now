@@ -21,6 +21,7 @@ import { demoSupported, loadDemo } from '@/lib/demo';
 import { localMlSupported } from '@/lib/ml';
 import { accountSupported } from '@/lib/account';
 import { useAccount } from '@/lib/account-hook';
+import { promptInstall, useInstallState } from '@/lib/install';
 
 function Row({
   icon,
@@ -89,6 +90,7 @@ export default function SettingsScreen() {
   const { data: activity } = useQuery(() => recentActivity(12), []);
   const theme = useTheme();
   const acct = useAccount();
+  const install = useInstallState();
   const addDraftPerson = useCallback(async () => {
     if (!personDraft.trim()) return;
     await addPerson(personDraft);
@@ -254,6 +256,24 @@ export default function SettingsScreen() {
           onPress={() => router.push({ pathname: '/label', params: { id: 'all' } })}
         />
       </Group>
+
+      {install === 'prompt' || install === 'ios' ? (
+        <>
+          <SectionHeader title="Install" />
+          <Group>
+            <Row
+              icon="square.and.arrow.down"
+              title="Add Find Now to your Home Screen"
+              subtitle={install === 'ios' ? 'Opens full screen like an app, and Safari keeps your data safe. Tap for the steps.' : 'Opens full screen like an app and works offline.'}
+              onPress={() =>
+                install === 'ios'
+                  ? dialog('Add to Home Screen', 'In Safari, tap the Share button (the square with an arrow), scroll down and choose “Add to Home Screen”, then tap Add. If you are using another browser on iPhone, open find.ssv.asia in Safari first.')
+                  : promptInstall()
+              }
+            />
+          </Group>
+        </>
+      ) : null}
 
       {persisted !== null ? (
         <>

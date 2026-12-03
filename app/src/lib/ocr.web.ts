@@ -1,5 +1,7 @@
 // Reads printed text from a photo (brand and model names, box labels) entirely in the browser.
 // Tesseract (WASM, Apache-2.0) is served from our own /ocr folder and loaded only the first time it is needed.
+import { bitmapFromBlob } from './bitmap';
+
 export type OcrLine = { text: string; confidence: number };
 
 const BASE = (process.env.EXPO_BASE_URL ?? '').replace(/\/$/, '');
@@ -32,7 +34,7 @@ function worker(): Promise<any> {
 }
 
 async function prepared(url: string): Promise<HTMLCanvasElement> {
-  const bmp = await createImageBitmap(await (await fetch(url)).blob());
+  const bmp = await bitmapFromBlob(await (await fetch(url)).blob());
   // OCR is most accurate when text is roughly 20-40 px tall: cap the long side, never upscale much.
   const scale = Math.min(1600 / Math.max(bmp.width, bmp.height), 2);
   const c = document.createElement('canvas');

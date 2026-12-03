@@ -3,6 +3,7 @@
 //   - Cut-outs: U²-Net small (4.6 MB), which separates the main object from the background.
 // Runtime: onnxruntime-web (WASM, ~11 MB), loaded from our own /ort folder, and only when first needed.
 import { idbGet } from './idb';
+import { bitmapFromBlob } from './bitmap';
 import { saveBlobPhoto } from './photos';
 
 export const localMlSupported = typeof WebAssembly !== 'undefined' && typeof createImageBitmap !== 'undefined';
@@ -56,7 +57,7 @@ const STD = [0.229, 0.224, 0.225];
 
 async function bitmapFrom(url: string): Promise<ImageBitmap> {
   const blob = await (await fetch(url)).blob();
-  return createImageBitmap(blob);
+  return bitmapFromBlob(blob);
 }
 
 function canvasOf(w: number, h: number): HTMLCanvasElement {
@@ -201,7 +202,7 @@ export async function cropToBlob(url: string, box: { x: number; y: number; w: nu
 export async function cutoutForPhoto(photoRel: string): Promise<string | null> {
   const blob = await idbGet<Blob>('photos', photoRel);
   if (!blob) return null;
-  const [ort, sess, bmp] = await Promise.all([loadOrt(), session('u2netp.onnx'), createImageBitmap(blob)]);
+  const [ort, sess, bmp] = await Promise.all([loadOrt(), session('u2netp.onnx'), bitmapFromBlob(blob)]);
 
   // Work at a moderate size so phones stay quick; the mask is scaled up smoothly.
   const scale = Math.min(1, 1024 / Math.max(bmp.width, bmp.height));
