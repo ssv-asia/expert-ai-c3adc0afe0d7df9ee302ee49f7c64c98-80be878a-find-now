@@ -51,7 +51,9 @@ function drawScaled(bmp: ImageBitmap, maxEdge: number): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(bmp.width * scale));
   canvas.height = Math.max(1, Math.round(bmp.height * scale));
-  canvas.getContext('2d')!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+  const ctx = canvas.getContext('2d')!;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
   return canvas;
 }
 
@@ -61,9 +63,24 @@ function toBlob(canvas: HTMLCanvasElement, quality: number): Promise<Blob> {
   );
 }
 
-export async function savePhoto(sourceUri: string, maxEdge = 1280): Promise<string> {
+/** A stored photo should be tens of kilobytes, not megabytes: aim for under ~90 KB by lowering quality, then size. */
+const TARGET_BYTES = 90_000;
+async function encodeSmall(bmp: ImageBitmap, maxEdge: number): Promise<Blob> {
+  let edge = maxEdge;
+  let q = 0.72;
+  let blob = await toBlob(drawScaled(bmp, edge), q);
+  for (let i = 0; i < 12 && blob.size > TARGET_BYTES; i++) {
+    if (q > 0.5) q -= 0.07;
+    else if (edge > 480) edge = Math.max(480, Math.round(edge * 0.86));
+    else break;
+    blob = await toBlob(drawScaled(bmp, edge), q);
+  }
+  return blob;
+}
+
+export async function savePhoto(sourceUri: string, maxEdge = 800): Promise<string> {
   const bmp = await decode(sourceUri);
-  const blob = await toBlob(drawScaled(bmp, maxEdge), 0.75);
+  const blob = await encodeSmall(bmp, maxEdge);
   bmp.close?.();
   const rel = newRel();
   await idbPut('photos', rel, blob);

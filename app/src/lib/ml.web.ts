@@ -533,8 +533,29 @@ export async function composeCutout(work: CutoutWork): Promise<string | null> {
   const cw = Math.min(W, maxX + mx) - cx;
   const ch = Math.min(H, maxY + my) - cy;
   const outC = canvasOf(cw, ch);
-  outC.getContext('2d')!.drawImage(full, cx, cy, cw, ch, 0, 0, cw, ch);
-  const png: Blob = await new Promise((resolve, reject) => outC.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not encode the cut-out'))), 'image/png'));
+  const octx = outC.getContext('2d', { willReadFrequently: true })!;
+  octx.drawImage(full, cx, cy, cw, ch, 0, 0, cw, ch);
+  // Fewer distinct colours and a clean transparent background make the PNG several times smaller.
+  const px = octx.getImageData(0, 0, cw, ch);
+  const d = px.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const a = d[i + 3];
+    if (a < 12) { d[i] = d[i + 1] = d[i + 2] = d[i + 3] = 0; continue; }
+    d[i] &= 0xf8; d[i + 1] &= 0xf8; d[i + 2] &= 0xf8;
+    d[i + 3] = a > 243 ? 255 : a & 0xf0;
+  }
+  octx.putImageData(px, 0, 0);
+  const encode = (type: string, q?: number) => new Promise<Blob | null>((resolve) => outC.toBlob((b) => resolve(b), type, q));
+  // WebP keeps transparency at a fraction of the size; browsers without WebP encoding fall back to the reduced-colour PNG.
+  let png: Blob | null = null;
+  for (const q of [0.8, 0.65, 0.5]) {
+    const w = await encode('image/webp', q);
+    if (!w || w.type !== 'image/webp') break;
+    png = w;
+    if (w.size <= 60_000) break;
+  }
+  png ??= await encode('image/png');
+  if (!png) throw new Error('Could not encode the cut-out');
   const rel = await saveBlobPhoto(png, 'png');
   rememberBox(rel, [cx, cy, W, H]);
   return rel;
