@@ -18,6 +18,7 @@ import { markOnboardingSeen, onboardingSeen, useT } from '@/lib/i18n';
 import { router } from 'expo-router';
 import {
   HOME_SORT_LABEL,
+  VIEW_KEY,
   VIEW_LABEL,
   expiryState,
   hitsToOutline,
@@ -135,7 +136,7 @@ export default function HomeScreen() {
         {inv.list.length > 0 ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 16 }} keyboardShouldPersistTaps="handled">
             {VIEWS.map((v) => (
-              <Chip key={v} label={`${VIEW_LABEL[v]} ${counts[v]}`} selected={view === v} onPress={() => setView(chosenView === v && v !== 'all' ? null : v)} />
+              <Chip key={v} label={`${t(VIEW_KEY[v])} ${counts[v]}`} selected={view === v} onPress={() => setView(chosenView === v && v !== 'all' ? null : v)} />
             ))}
             {expiringCount > 0 ? <Chip label={`Expiring ${expiringCount}`} selected={expiringOnly} onPress={() => setExpiringOnly((x) => !x)} /> : null}
             {!searching ? <Chip label={`Sort: ${HOME_SORT_LABEL[sort]}`} dashed onPress={pickSort} /> : null}

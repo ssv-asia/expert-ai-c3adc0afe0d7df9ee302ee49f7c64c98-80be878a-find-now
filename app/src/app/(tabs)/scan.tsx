@@ -1,3 +1,4 @@
+import { useT } from '@/lib/i18n';
 import '@/lib/zxing-local';
 import * as Haptics from 'expo-haptics';
 import { CameraView, useCameraPermissions } from 'expo-camera';
@@ -16,6 +17,7 @@ import { pickPhoto } from '@/lib/pick-photo';
 import { scanQrFromPhoto } from '@/lib/qr-photo';
 
 export default function ScanScreen() {
+  const tt = useT();
   const theme = useTheme();
   const [perm, requestPerm] = useCameraPermissions();
   const [active, setActive] = useState(false);
@@ -73,10 +75,10 @@ export default function ScanScreen() {
       <View style={{ flex: 1, backgroundColor: theme.background, justifyContent: 'center' }}>
         <EmptyState
           symbol="qrcode.viewfinder"
-          title="Scan box labels"
-          body="Allow camera access to scan QR labels and jump straight to a box.">
-          <Button title="Allow Camera" onPress={() => { requestPerm().catch(() => {}); }} />
-          {Platform.OS === 'web' ? <Button title="Scan from a photo" kind="secondary" onPress={scanPhoto} /> : null}
+          title={tt('scan.title')}
+          body={tt('scan.body')}>
+          <Button title={tt('scan.allow')} onPress={() => { requestPerm().catch(() => {}); }} />
+          {Platform.OS === 'web' ? <Button title={tt('scan.fromPhoto')} kind="secondary" onPress={scanPhoto} /> : null}
         </EmptyState>
       </View>
     );
@@ -102,7 +104,7 @@ export default function ScanScreen() {
           kind="secondary"
           onPress={() => setTorch((t) => !t)}
         />
-        {Platform.OS === 'web' ? <Button title="Scan from a photo" kind="secondary" onPress={scanPhoto} style={{ marginTop: 8 }} /> : null}
+        {Platform.OS === 'web' ? <Button title={tt('scan.fromPhoto')} kind="secondary" onPress={scanPhoto} style={{ marginTop: 8 }} /> : null}
         <Text style={{ height: 90 }} />
       </View>
     </View>

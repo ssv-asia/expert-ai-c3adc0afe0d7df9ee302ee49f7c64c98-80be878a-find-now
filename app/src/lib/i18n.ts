@@ -52,6 +52,8 @@ function translate(lang: string, key: string, vars?: Record<string, string | num
   if (vars) for (const k of Object.keys(vars)) s = s.replace(`{${k}}`, String(vars[k]));
   return s;
 }
+/** Translate outside components (menus and toasts built on demand). */
+export function tr(key: string, vars?: Record<string, string | number>) { return translate(current, key, vars); }
 /** Translator bound to the current language; a new function when the language changes so memoised UI re-renders. */
 export function useT() {
   const lang = useLang();

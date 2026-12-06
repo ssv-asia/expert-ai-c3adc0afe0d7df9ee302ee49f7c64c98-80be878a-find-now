@@ -106,7 +106,8 @@ export function pathOf(inv: Inventory, n: InvNode): InvNode[] {
 }
 
 export type ViewFilter = 'all' | 'areas' | 'storage' | 'items';
-export const VIEW_LABEL: Record<ViewFilter, string> = { all: 'All', areas: 'Areas', storage: 'Storage', items: 'Items' };
+export const VIEW_LABEL: Record<ViewFilter, string> = { all: 'All', areas: 'Areas', storage: 'Storage', items: 'Items' }
+export const VIEW_KEY: Record<ViewFilter, string> = { all: 'view.all', areas: 'view.areas', storage: 'view.storage', items: 'view.items' };
 const KIND_OF: Record<ViewFilter, NodeKind[] | null> = {
   all: null,
   areas: ['room'],

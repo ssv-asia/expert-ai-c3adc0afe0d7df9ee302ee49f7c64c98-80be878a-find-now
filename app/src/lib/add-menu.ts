@@ -2,6 +2,7 @@ import { ActionSheetIOS, Platform } from 'react-native';
 import { router } from 'expo-router';
 
 import type { NodeKind } from '@/db/types';
+import { tr } from '@/lib/i18n';
 import { dialog } from '@/lib/dialog';
 import { pickPhoto } from '@/lib/pick-photo';
 import { setPendingPhoto } from '@/lib/pending-photo';
@@ -24,19 +25,19 @@ export function showAddMenu(parentId: string | null, parentKind: NodeKind | null
     }
     router.push({ pathname: '/capture', params: { ...p, mode: choice } });
   };
-  const labels = ['Take Photo', 'Choose from Library', 'Add Without Photo'];
+  const labels = [tr('add.photo'), tr('add.library'), tr('add.manual')];
   const choices = ['camera', 'library', 'manual'] as const;
   if (Platform.OS === 'ios') {
     ActionSheetIOS.showActionSheetWithOptions(
-      { options: [...labels, 'Cancel'], cancelButtonIndex: labels.length },
+      { options: [...labels, tr('common.cancel')], cancelButtonIndex: labels.length },
       (i) => {
         if (i < labels.length) go(choices[i]);
       },
     );
   } else {
-    dialog('Add', undefined, [
+    dialog(tr('add.title'), undefined, [
       ...labels.map((text, i) => ({ text, onPress: () => go(choices[i]) })),
-      { text: 'Cancel', style: 'cancel' as const },
+      { text: tr('common.cancel'), style: 'cancel' as const },
     ]);
   }
 }
