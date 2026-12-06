@@ -1,6 +1,7 @@
 // iPhone behaviour, as close as Chromium can get: iPhone identity, no live-camera API, Safari's missing permission query.
 //   node e2e/serve.mjs dist 4173 &   node e2e/ios.cjs
 const { chromium, devices } = require('playwright');
+const { openFold } = require('./fold.cjs');
 const fs = require('fs');
 const url = 'http://localhost:4173/';
 const ok = (c, m) => { console.log(c ? 'PASS' : 'FAIL', m); if (!c) process.exitCode = 1; };
@@ -63,6 +64,7 @@ const phone = devices['iPhone 13'];
   await page.getByRole('tab', { name: /Settings/ }).waitFor({ timeout: 20000 });
   // Settings: install help for iPhone
   await page.getByRole('tab', { name: /Settings/ }).click();
+  await openFold(page, 'Install'); // sections fold away
   await page.getByText('Add Boxy to your Home Screen', { exact: true }).waitFor({ timeout: 10000 });
   ok(true, 'Settings explains Add to Home Screen on iPhone');
 

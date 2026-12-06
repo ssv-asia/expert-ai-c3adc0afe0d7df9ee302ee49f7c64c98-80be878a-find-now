@@ -1,5 +1,6 @@
 // Typed custom fields in a real browser: define -> set values -> sort -> search -> backup/restore keeps them.
 const { chromium } = require('playwright');
+const { openFold } = require('./fold.cjs');
 const { unzipSync, strFromU8 } = require('fflate');
 const fs = require('fs'), os = require('os'), path = require('path');
 const url = 'http://localhost:4173/';
@@ -24,7 +25,7 @@ fs.writeFileSync(seedPath, JSON.stringify({ format: 'findnow-inventory', version
   await page.goto(url);
   await page.getByText('Take a photo to begin').waitFor({ timeout: 30000 });
   await page.getByText('Settings', { exact: true }).first().click();
-  const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.getByText('Restore or import').click()]);
+  const [fc] = await Promise.all([page.waitForEvent('filechooser'), (async () => { await openFold(page, 'Backup & share'); await page.getByText('Restore or import').click(); })()]);
   await fc.setFiles(seedPath);
   await page.getByText(/Imported 3/).last().waitFor({ timeout: 15000 });
   await ack();
@@ -33,7 +34,7 @@ fs.writeFileSync(seedPath, JSON.stringify({ format: 'findnow-inventory', version
   // define a Number field "Value" on the Attic
   await page.getByText('Attic').first().click(); await settle();
   await page.getByLabel('Edit', { exact: true }).last().click(); await settle();
-  await page.getByText(/Add Attribute/).last().click(); await settle();
+  await openFold(page, 'Attributes'); await page.getByText(/Add Attribute/).last().click(); await settle();
   await page.getByLabel('Field name').fill('Value');
   await page.getByText('Number', { exact: true }).last().click();
   await page.getByText('Add Field', { exact: true }).last().click();
@@ -71,17 +72,18 @@ fs.writeFileSync(seedPath, JSON.stringify({ format: 'findnow-inventory', version
   // backup -> inspect -> wipe -> restore -> values return
   await page.goto(url); await page.getByText('Attic').first().waitFor({ timeout: 20000 });
   await page.getByText('Settings', { exact: true }).first().click();
-  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByText('Back up everything').click()]);
+  const [dl] = await Promise.all([page.waitForEvent('download'), (async () => { await openFold(page, 'Backup & share'); await page.getByText('Back up everything').click(); })()]);
   const zipPath = path.join(tmp, dl.suggestedFilename()); await dl.saveAs(zipPath);
   await page.getByText('Backed up').last().waitFor(); await ack();
   const inv = JSON.parse(strFromU8(unzipSync(new Uint8Array(fs.readFileSync(zipPath)))['inventory.json']));
   ok(inv.fields?.length === 1 && inv.fields[0].name === 'Value' && inv.fields[0].type === 'number', 'backup lists the field definition');
   ok(inv.nodes.filter((x) => x.attrs).length === 2, 'backup carries both values');
 
+  await openFold(page, 'Library');
   await page.getByText('Delete all data').click();
   await page.getByText('Delete All', { exact: true }).click();
   await page.getByText('All data removed.').waitFor(); await ack();
-  const [fc2] = await Promise.all([page.waitForEvent('filechooser'), page.getByText('Restore or import').click()]);
+  const [fc2] = await Promise.all([page.waitForEvent('filechooser'), (async () => { await openFold(page, 'Backup & share'); await page.getByText('Restore or import').click(); })()]);
   await fc2.setFiles(zipPath);
   await page.getByText(/Imported 3/).last().waitFor({ timeout: 15000 }); await ack();
   await page.getByText('Places', { exact: true }).first().click();

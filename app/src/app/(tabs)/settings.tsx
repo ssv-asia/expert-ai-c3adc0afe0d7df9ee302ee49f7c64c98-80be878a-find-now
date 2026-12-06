@@ -9,6 +9,9 @@ import { PressableScale, SectionHeader } from '@/components/ui';
 import { ThemedText } from '@/components/themed-text';
 import { Radius } from '@/constants/theme';
 import { RadioRow } from '@/components/sheet';
+import { Fold } from '@/components/fold';
+import { THEMES, THEME_KEYS } from '@/constants/themes';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import { addPerson, describeEvent, getMeId, listPeople, recentActivity, removePerson, setMeId } from '@/db/activity';
 import { openNode } from '@/components/node-views';
 import { timeAgo } from '@/lib/time';
@@ -98,6 +101,7 @@ export default function SettingsScreen() {
   const { data: people } = useQuery(() => listPeople(), []);
   const { data: activity } = useQuery(() => recentActivity(12), []);
   const theme = useTheme();
+  const isDark = useColorScheme() === 'dark';
   const acct = useAccount();
   const install = useInstallState();
   const addDraftPerson = useCallback(async () => {
@@ -139,6 +143,11 @@ export default function SettingsScreen() {
         </View>
         <SymbolView name="chevron.right" size={14} tintColor={theme.textSecondary} />
       </PressableScale>
+      <SectionHeader title={t('set.guide')} />
+      <Group>
+        <Row icon="questionmark.circle" title={t('set.tutorial')} subtitle={t('set.tutorialSub')} onPress={() => router.push('/onboarding')} />
+      </Group>
+      <Fold id="looks" title={t('set.looks')} summary={t('set.looksSub')}>
       <SectionHeader title={t('set.appearance')} />
       <Group>
         {(['dark', 'light', 'system'] as const).map((a, i) => (
@@ -155,10 +164,23 @@ export default function SettingsScreen() {
           </View>
         ))}
       </Group>
-      <SectionHeader title={t('set.guide')} />
-      <Group>
-        <Row icon="questionmark.circle" title={t('set.tutorial')} subtitle={t('set.tutorialSub')} onPress={() => router.push('/onboarding')} />
-      </Group>
+      <SectionHeader title={t('set.theme')} />
+      <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingHorizontal: 16, paddingBottom: 6 }}>
+        {THEME_KEYS.map((k) => {
+          const tint = THEMES[k]![isDark ? 'dark' : 'light'];
+          const on = prefs.theme === k;
+          return (
+            <PressableScale key={k} onPress={() => setPref('theme', k)} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={t('theme.' + k)}
+              style={{ width: 96, borderRadius: 16, padding: 8, gap: 6, backgroundColor: tint.background, borderWidth: 3, borderColor: on ? theme.text : tint.border }}>
+              <View style={{ height: 34, borderRadius: 8, backgroundColor: tint.backgroundElement, justifyContent: 'center', paddingHorizontal: 8, gap: 4 }}>
+                <View style={{ height: 5, width: '70%', borderRadius: 3, backgroundColor: tint.backgroundSelected }} />
+                <View style={{ height: 5, width: '45%', borderRadius: 3, backgroundColor: tint.backgroundSelected }} />
+              </View>
+              <Text numberOfLines={1} style={{ color: isDark ? '#fff' : '#131215', fontSize: 12.5, fontWeight: '700', textAlign: 'center' }}>{t('theme.' + k)}</Text>
+            </PressableScale>
+          );
+        })}
+      </View>
       <SectionHeader title={t('set.appColor')} />
       <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14, paddingHorizontal: 16, paddingVertical: 8 }}>
         {Object.keys(APP_COLORS).map((k) => {
@@ -172,13 +194,15 @@ export default function SettingsScreen() {
           );
         })}
       </View>
-      <SectionHeader title={t('set.language')} />
+      </Fold>
+      <Fold id="language" title={t('set.language')}>
       <ThemedText themeColor="textSecondary" type="small" style={{ paddingHorizontal: 16 }}>{t('set.languageSub')}</ThemedText>
       <LanguagePicker />
+      </Fold>
 
       {accountSupported ? (
         <>
-          <SectionHeader title={t('set.account')} />
+          <Fold id="set.account" title={t('set.account')}>
           <Group>
             <Row
               icon="person"
@@ -192,13 +216,13 @@ export default function SettingsScreen() {
               }
               onPress={() => router.push('/account')}
             />
-          </Group>
+          </Group></Fold>
         </>
       ) : null}
 
       {localMlSupported ? (
         <>
-          <SectionHeader title={t('set.smart')} />
+          <Fold id="set.smart" title={t('set.smart')}>
           <Group>
             <Row
               icon="sparkles"
@@ -248,11 +272,11 @@ export default function SettingsScreen() {
                 />
               }
             />
-          </Group>
+          </Group></Fold>
         </>
       ) : null}
 
-      <SectionHeader title={t('set.people')} />
+      <Fold id="set.people" title={t('set.people')}>
       <Group>
         {(people ?? []).map((p) => (
           <Row
@@ -285,20 +309,20 @@ export default function SettingsScreen() {
         <ThemedText themeColor="textSecondary" type="small" style={{ paddingHorizontal: 14, paddingBottom: 12 }}>
           Everyone you add is recorded in each item&apos;s history. Sharing one inventory live across phones needs an online service and is not switched on yet; for now, pass the backup file around.
         </ThemedText>
-      </Group>
+      </Group></Fold>
 
       {activity && activity.length > 0 ? (
         <>
-          <SectionHeader title={t('s.activity')} />
+          <Fold id="s.activity" title={t('s.activity')}>
           <Group>
             {activity.map((e) => (
               <Row key={e.id} icon="clock" title={e.name || 'Untitled'} subtitle={`${describeEvent(e, people ?? [])} · ${timeAgo(e.at)}`} onPress={() => openNode(e.node_id)} />
             ))}
-          </Group>
+          </Group></Fold>
         </>
       ) : null}
 
-      <SectionHeader title={t('s.backupHdr')} />
+      <Fold id="s.backupHdr" title={t('s.backupHdr')}>
       <Group>
         <Row
           icon="square.and.arrow.down"
@@ -345,11 +369,11 @@ export default function SettingsScreen() {
           subtitle={t('s.labelsSub')}
           onPress={() => router.push({ pathname: '/label', params: { id: 'all' } })}
         />
-      </Group>
+      </Group></Fold>
 
       {install === 'prompt' || install === 'ios' ? (
         <>
-          <SectionHeader title={t('s.install')} />
+          <Fold id="s.install" title={t('s.install')}>
           <Group>
             <Row
               icon="square.and.arrow.down"
@@ -361,13 +385,13 @@ export default function SettingsScreen() {
                   : promptInstall()
               }
             />
-          </Group>
+          </Group></Fold>
         </>
       ) : null}
 
       {persisted !== null ? (
         <>
-          <SectionHeader title={t('s.storage')} />
+          <Fold id="s.storage" title={t('s.storage')}>
           <Group>
             <Row
               icon="shippingbox"
@@ -378,13 +402,13 @@ export default function SettingsScreen() {
                   : 'Safari can clear unused sites after about a week. Add Boxy to your Home Screen and back up regularly.'
               }
             />
-          </Group>
+          </Group></Fold>
         </>
       ) : null}
 
       {demoSupported && !acct.user ? (
         <>
-          <SectionHeader title={t('s.tryFull')} />
+          <Fold id="s.tryFull" title={t('s.tryFull')}>
           <Group>
             <Row
               icon="sparkles"
@@ -397,11 +421,11 @@ export default function SettingsScreen() {
                 ])
               }
             />
-          </Group>
+          </Group></Fold>
         </>
       ) : null}
 
-      <SectionHeader title={t('s.library')} />
+      <Fold id="s.library" title={t('s.library')}>
       <Group>
         <Row icon="shippingbox" title={t('s.items')} right={<ThemedText themeColor="textSecondary">{total ?? 0}</ThemedText>} />
         <Row
@@ -415,7 +439,7 @@ export default function SettingsScreen() {
             ])
           }
         />
-      </Group>
+      </Group></Fold>
 
       <ThemedText themeColor="textSecondary" type="small" style={{ textAlign: 'center', marginTop: 24 }}>
         Boxy · version 0.1.0

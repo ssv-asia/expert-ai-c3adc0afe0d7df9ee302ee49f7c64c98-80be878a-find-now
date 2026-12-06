@@ -1,6 +1,7 @@
 // On-device models in a real browser (web build). Needs a real photo of a single object:
 //   ML_TEST_IMAGE=/path/to/photo.jpg node e2e/ml.cjs
 // Checks: on by default -> name suggestion from the photo -> auto cut-out with real transparency -> "Original" restores.
+const { openFold } = require('./fold.cjs');
 const { chromium } = require('playwright');
 const fs = require('fs');
 const url = 'http://localhost:4173/';
@@ -24,6 +25,7 @@ const ok = (c, m) => { console.log(c ? 'PASS' : 'FAIL', m); if (!c) process.exit
 
   // opt in
   await page.getByText('Settings', { exact: true }).first().click(); await settle();
+  await openFold(page, 'On-device smart features');
   ok(await page.getByRole('switch').first().isChecked(), 'on-device smart features are on by default');
   await page.getByText('Places', { exact: true }).first().click(); await settle();
 

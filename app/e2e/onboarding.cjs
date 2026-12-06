@@ -1,5 +1,6 @@
 // First-visit welcome guide: shows once, skippable, replay in Settings, language switch (incl. RTL).
 const { chromium } = require('playwright');
+const { openFold } = require('./fold.cjs');
 const url = 'http://localhost:4173/';
 const ok = (c, m) => { console.log(c ? 'PASS' : 'FAIL', m); if (!c) process.exitCode = 1; };
 (async () => {
@@ -46,6 +47,7 @@ const ok = (c, m) => { console.log(c ? 'PASS' : 'FAIL', m); if (!c) process.exit
   await page.getByText('Just explore').click();
   await page.getByText('Take a photo to begin').waitFor({ timeout: 10000 }).catch(() => {});
   await page.getByText('Settings', { exact: true }).first().click();
+  await openFold(page, 'Language');
   await page.getByText('العربية', { exact: true }).click();
   await page.waitForTimeout(400);
   ok((await page.evaluate(() => document.documentElement.dir)) === 'rtl', 'Arabic switches the page to right-to-left');

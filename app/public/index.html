@@ -76,10 +76,10 @@
       }
     </style>
     <script>
-      // Dark is the default look (like the apps people already know); the saved choice in Settings wins.
+      // The look follows the phone (dark or light) unless a choice was saved in Settings.
       try {
         var p = JSON.parse(localStorage.getItem('boxy.prefs') || '{}');
-        var a = p.appearance || 'dark';
+        var a = p.appearance || 'system';
         if (a === 'light' || (a === 'system' && !matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.className = 'lt';
       } catch (e) {}
     </script>

@@ -6,6 +6,7 @@ import { ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { boxColor } from '@/constants/box-colors';
 import { Card } from '@/components/sheet';
+import { Fold } from '@/components/fold';
 
 import { FloatingBar } from '@/components/floating-bar';
 import { NodeGrid, openNode } from '@/components/node-views';
@@ -249,7 +250,9 @@ export default function NodeDetail() {
           <Action icon="arrow.up.right.square" label={t('node.move')} onPress={() => router.push({ pathname: '/move', params: { id: node.id } })} />
         </View>
 
-        <TrackingSection node={node} />
+        <Fold id="tracking" title={t('node.tracking')} summary={`${node.status === 'lent' ? t('lent.out') + ' · ' : ''}${node.last_seen_at ? 'Last seen ' + timeAgo(node.last_seen_at) : 'Not checked yet'}`} defaultOpen>
+          <TrackingSection node={node} />
+        </Fold>
 
         <SectionHeader
           title={allChildren && allChildren.length > 0 ? `Inside · ${allChildren.length}` : 'Inside'}

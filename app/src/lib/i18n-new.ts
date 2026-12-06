@@ -2,6 +2,8 @@
 import type { Dict } from './i18n-strings';
 
 export const NEW_EN: Dict = {
+  'node.tracking': 'Tracking and history',
+  'set.looks': 'Looks', 'set.looksSub': 'Dark or light, colours, search bar', 'set.theme': 'Colour theme', 'theme.classic': 'Classic', 'theme.midnight': 'Midnight', 'theme.ocean': 'Ocean', 'theme.forest': 'Forest', 'theme.sand': 'Sand', 'theme.plum': 'Plum', 'theme.rose': 'Rose', 'theme.contrast': 'High contrast',
   'set.signIn': 'Sign in', 'set.signInSub': 'Optional. Back up online, use more than one device, share with family.', 'set.appearance': 'Appearance', 'set.appearance.dark': 'Dark', 'set.appearance.light': 'Light', 'set.appearance.system': 'Same as my phone', 'set.searchPos': 'Search bar', 'set.searchPos.bottom': 'At the bottom', 'set.searchPos.bottomHint': 'Easier with one hand', 'set.searchPos.top': 'At the top',
   'edit.type': 'Type', 'edit.identification': 'Identification', 'edit.tags': 'Tags', 'edit.notes': 'Notes', 'edit.attributes': 'Attributes', 'edit.tagHint': 'Add a tag, then return', 'edit.manageFields': 'Manage attributes', 'edit.addAttribute': 'Add Attribute', 'edit.photoOptional': 'Photo (optional)',
   'attr.amount': 'Amount', 'attr.description': 'Description', 'attr.none': 'No content', 'node.located': 'Located in:',

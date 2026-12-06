@@ -1,6 +1,7 @@
 // Backup round trip in a real browser: seed -> back up (zip) -> inspect zip -> wipe -> restore -> verify.
 //   (build and serve dist first, as for web-smoke.cjs)
 const { chromium } = require('playwright');
+const { openFold } = require('./fold.cjs');
 const { unzipSync, strFromU8 } = require('fflate');
 const fs = require('fs'), os = require('os'), path = require('path');
 const url = 'http://localhost:4173/';
@@ -26,7 +27,7 @@ fs.writeFileSync(seedPath, JSON.stringify(seed));
   page.on('console', (m) => { if (m.type() === 'error' && !/favicon/.test(m.text())) errors.push(m.text()); });
 
   const importFile = async (file) => {
-    const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.getByText('Restore or import').click()]);
+    const [fc] = await Promise.all([page.waitForEvent('filechooser'), (async () => { await openFold(page, 'Backup & share'); await page.getByText('Restore or import').click(); })()]);
     await fc.setFiles(file);
     await page.getByText('Imported', { exact: false }).last().waitFor({ timeout: 15000 });
     const msg = await page.getByText(/Imported \d+ entries/).last().innerText();
@@ -39,7 +40,7 @@ fs.writeFileSync(seedPath, JSON.stringify(seed));
   await page.getByText('Settings', { exact: true }).first().click();
   ok((await importFile(seedPath)).includes('3'), 'v1 text file imports (3 entries)');
 
-  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByText('Back up everything').click()]);
+  const [dl] = await Promise.all([page.waitForEvent('download'), (async () => { await openFold(page, 'Backup & share'); await page.getByText('Back up everything').click(); })()]);
   const zipPath = path.join(tmp, dl.suggestedFilename());
   await dl.saveAs(zipPath);
   await page.getByText('Backed up').last().waitFor({ timeout: 10000 });
@@ -55,6 +56,7 @@ fs.writeFileSync(seedPath, JSON.stringify(seed));
   ok(names.includes('README.txt'), 'zip includes a README');
 
   // wipe
+  await openFold(page, 'Library');
   await page.getByText('Delete all data').click();
   await page.getByText('Delete All', { exact: true }).click();
   await page.getByText('All data removed.').waitFor({ timeout: 10000 });

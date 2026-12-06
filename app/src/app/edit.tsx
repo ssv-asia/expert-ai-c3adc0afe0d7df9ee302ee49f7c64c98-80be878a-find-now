@@ -10,6 +10,7 @@ import { ThemedText } from '@/components/themed-text';
 import { FieldInputs } from '@/components/field-inputs';
 import { Button, Chip, KindIcon, PressableScale } from '@/components/ui';
 import { Card, GroupLabel } from '@/components/sheet';
+import { Fold } from '@/components/fold';
 import { BOX_COLORS, BOX_COLOR_KEYS, boxColor } from '@/constants/box-colors';
 import { getDb, useQuery } from '@/db';
 import { getFieldValues, getRootId, listFieldsForNode, setFieldValues, type FieldDef } from '@/db/fields';
@@ -222,8 +223,8 @@ export default function EditScreen() {
             </>
           )}
 
-          <GroupLabel>{t('edit.tags')}</GroupLabel>
-          <Card style={{ marginHorizontal: 16, padding: 14, gap: 10 }}>
+          <Fold id="edit-tags" title={t('edit.tags')} summary={tags.join(', ')} defaultOpen={tags.length > 0}>
+                    <Card style={{ marginHorizontal: 16, padding: 14, gap: 10 }}>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {tags.map((g) => (
                 <Chip key={g} label={g} onRemove={() => setTags((cur) => cur.filter((x) => x !== g))} />
@@ -242,9 +243,10 @@ export default function EditScreen() {
               style={inputStyle}
             />
           </Card>
+          </Fold>
 
-          <GroupLabel>{t('edit.notes')}</GroupLabel>
-          <Card style={{ marginHorizontal: 16, padding: 14 }}>
+          <Fold id="edit-notes" title={t('edit.notes')} summary={notes.trim().slice(0, 60)} defaultOpen={notes.trim().length > 0}>
+                    <Card style={{ marginHorizontal: 16, padding: 14 }}>
             <TextInput
               value={notes}
               onChangeText={setNotes}
@@ -254,9 +256,10 @@ export default function EditScreen() {
               style={[inputStyle, { minHeight: 96, paddingTop: 12, textAlignVertical: 'top' }]}
             />
           </Card>
+          </Fold>
 
-          <GroupLabel>{t('edit.attributes')}</GroupLabel>
-          <Card style={{ marginHorizontal: 16, padding: 14, gap: 12 }}>
+          <Fold id="edit-attrs" title={t('edit.attributes')} summary={defs.length ? defs.map((d) => d.name).join(', ') : ''} defaultOpen={defs.length > 0}>
+                    <Card style={{ marginHorizontal: 16, padding: 14, gap: 12 }}>
             <FieldInputs defs={defs} values={values} onChange={(fid, v) => setValues((cur) => ({ ...cur, [fid]: v }))} />
             {rootId ? (
               <PressableScale onPress={() => router.push({ pathname: '/fields', params: { rootId } })} accessibilityLabel="Manage fields" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, height: 44 }}>
@@ -265,13 +268,15 @@ export default function EditScreen() {
               </PressableScale>
             ) : null}
           </Card>
+          </Fold>
 
-          <GroupLabel>{t('edit.photoOptional')}</GroupLabel>
-          <Card style={{ marginHorizontal: 16, padding: 14, flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+          <Fold id="edit-photo" title={t('edit.photoOptional')} summary={photo ? 'Photo added' : 'No photo'} defaultOpen={!editing || !!photo}>
+                    <Card style={{ marginHorizontal: 16, padding: 14, flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
             <Chip label={t('add.photo')} onPress={() => pick('camera')} />
             <Chip label={t('edit.library')} onPress={() => pick('library')} />
             {photo ? <Chip label={t('edit.remove')} onPress={() => setPhoto(null)} /> : null}
           </Card>
+          </Fold>
 
           <View style={{ paddingHorizontal: 16, paddingTop: 20 }}>
             <Button title={t('common.save')} icon="checkmark" onPress={save} disabled={saving} />
