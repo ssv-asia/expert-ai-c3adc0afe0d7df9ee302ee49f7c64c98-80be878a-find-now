@@ -2,6 +2,7 @@
 import type { Dict } from './i18n-strings';
 
 export const NEW_EN: Dict = {
+  'menu.rename': 'Rename',
   'filter.title': 'Search Filters', 'filter.type': 'Type filter', 'filter.tag': 'Tag filter', 'filter.color': 'Colour filter', 'filter.status': 'Status filter', 'filter.lent': 'Lent out', 'filter.expiring': 'Expiring or expired', 'filter.back': 'Back', 'filter.clear': 'Clear all filters', 'filter.noTags': 'No tags yet. Add tags when you edit a box or item.', 'filter.active': 'Filters', 'filter.open': 'Filters',
   'node.tracking': 'Tracking and history',
   'set.looks': 'Looks', 'set.looksSub': 'Dark or light, colours, search bar', 'set.theme': 'Colour theme', 'theme.classic': 'Classic', 'theme.midnight': 'Midnight', 'theme.ocean': 'Ocean', 'theme.forest': 'Forest', 'theme.sand': 'Sand', 'theme.plum': 'Plum', 'theme.rose': 'Rose', 'theme.contrast': 'High contrast',

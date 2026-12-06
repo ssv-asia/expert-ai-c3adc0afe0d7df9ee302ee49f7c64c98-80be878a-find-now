@@ -3,6 +3,7 @@ import type { Dict } from './i18n-strings';
 
 export const NEW_LANGS: Record<string, Dict> = {
   "fr": {
+    "menu.rename": "Renommer",
     "filter.title": "Filtres de recherche",
     "filter.type": "Filtre par type",
     "filter.tag": "Filtre par étiquette",
@@ -144,6 +145,7 @@ export const NEW_LANGS: Record<string, Dict> = {
     "label.home": "Aller à mes boîtes",
   },
   "pa": {
+    "menu.rename": "ਨਾਮ ਬਦਲੋ",
     "filter.title": "ਖੋਜ ਫਿਲਟਰ",
     "filter.type": "ਕਿਸਮ ਫਿਲਟਰ",
     "filter.tag": "ਟੈਗ ਫਿਲਟਰ",
@@ -371,6 +373,7 @@ export const NEW_LANGS: Record<string, Dict> = {
     "s.wipe": "ਸਾਰਾ ਡਾਟਾ ਮਿਟਾਓ",
   },
   "es": {
+    "menu.rename": "Renombrar",
     "filter.title": "Filtros de búsqueda",
     "filter.type": "Filtro por tipo",
     "filter.tag": "Filtro por etiqueta",
@@ -512,6 +515,7 @@ export const NEW_LANGS: Record<string, Dict> = {
     "label.home": "Ir a mis cajas",
   },
   "zh": {
+    "menu.rename": "重命名",
     "filter.title": "搜索筛选",
     "filter.type": "类型筛选",
     "filter.tag": "标签筛选",
@@ -653,6 +657,7 @@ export const NEW_LANGS: Record<string, Dict> = {
     "label.home": "前往我的箱子",
   },
   "zh-Hant": {
+    "menu.rename": "改名",
     "filter.title": "搜尋篩選",
     "filter.type": "類型篩選",
     "filter.tag": "標籤篩選",
@@ -1496,6 +1501,7 @@ export const NEW_LANGS: Record<string, Dict> = {
     "label.home": "اذهب إلى صناديقي",
   },
   "hi": {
+    "menu.rename": "नाम बदलें",
     "filter.title": "खोज फ़िल्टर",
     "filter.type": "प्रकार फ़िल्टर",
     "filter.tag": "टैग फ़िल्टर",
