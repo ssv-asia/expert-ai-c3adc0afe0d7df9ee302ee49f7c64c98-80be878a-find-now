@@ -1,0 +1,67 @@
+import { useMemo, useSyncExternalStore } from 'react';
+import { Platform } from 'react-native';
+
+import { EN, LANGS } from './i18n-strings';
+
+export { LANGS };
+const KEY = 'findnow.lang';
+
+function read(): string | null {
+  try { return globalThis.localStorage?.getItem(KEY) ?? null; } catch { return null; }
+}
+function write(v: string) {
+  try { globalThis.localStorage?.setItem(KEY, v); } catch { /* private mode */ }
+}
+function detect(): string {
+  const saved = read();
+  if (saved && LANGS.some((l) => l.code === saved)) return saved;
+  const prefs: string[] = (globalThis.navigator?.languages as string[] | undefined) ?? [globalThis.navigator?.language ?? 'en'];
+  for (const p of prefs) {
+    const code = String(p).toLowerCase().split('-')[0];
+    if (LANGS.some((l) => l.code === code)) return code;
+  }
+  return 'en';
+}
+
+let current = detect();
+const listeners = new Set<() => void>();
+
+function applyDocument() {
+  if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+  const l = LANGS.find((x) => x.code === current);
+  document.documentElement.lang = current;
+  document.documentElement.dir = l?.rtl ? 'rtl' : 'ltr';
+}
+applyDocument();
+
+export function getLang() { return current; }
+export function setLang(code: string) {
+  if (!LANGS.some((l) => l.code === code) || code === current) return;
+  current = code;
+  write(code);
+  applyDocument();
+  listeners.forEach((f) => f());
+}
+export function useLang(): string {
+  return useSyncExternalStore((cb) => { listeners.add(cb); return () => { listeners.delete(cb); }; }, () => current, () => 'en');
+}
+
+function translate(lang: string, key: string, vars?: Record<string, string | number>): string {
+  const d = LANGS.find((l) => l.code === lang)?.dict;
+  let s = d?.[key] ?? EN[key] ?? key;
+  if (vars) for (const k of Object.keys(vars)) s = s.replace(`{${k}}`, String(vars[k]));
+  return s;
+}
+/** Translator bound to the current language; a new function when the language changes so memoised UI re-renders. */
+export function useT() {
+  const lang = useLang();
+  return useMemo(() => (key: string, vars?: Record<string, string | number>) => translate(lang, key, vars), [lang]);
+}
+
+const SEEN = 'findnow.onboarded';
+export function onboardingSeen(): boolean {
+  try { return !globalThis.localStorage || globalThis.localStorage.getItem(SEEN) === '1'; } catch { return true; }
+}
+export function markOnboardingSeen() {
+  try { globalThis.localStorage?.setItem(SEEN, '1'); } catch { /* ignore */ }
+}

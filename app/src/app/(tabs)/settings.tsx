@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
 import { SymbolView, type SFSymbol } from '@/components/icon';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Switch, Text, TextInput, View } from 'react-native';
+import { Text, TextInput, View } from 'react-native';
+import { Switch } from '@/components/switch';
 
 import { TabScreen } from '@/components/screen';
 import { PressableScale, SectionHeader } from '@/components/ui';
@@ -21,6 +22,8 @@ import { demoSupported, loadDemo } from '@/lib/demo';
 import { localMlSupported } from '@/lib/ml';
 import { accountSupported } from '@/lib/account';
 import { useAccount } from '@/lib/account-hook';
+import { LanguagePicker } from '@/components/language-picker';
+import { useT } from '@/lib/i18n';
 import { promptInstall, useInstallState } from '@/lib/install';
 
 function Row({
@@ -80,6 +83,7 @@ function Group({ children }: { children: React.ReactNode }) {
 }
 
 export default function SettingsScreen() {
+  const t = useT();
   const { data: total } = useQuery(countNodes, []);
   const [busy, setBusy] = useState(false);
   const [lastBackup, setLastBackupState] = useState<number | null>(null);
@@ -121,7 +125,15 @@ export default function SettingsScreen() {
   }, [busy]);
 
   return (
-    <TabScreen title="Settings">
+    <TabScreen title={t('tabs.settings')}>
+      <SectionHeader title={t('set.guide')} />
+      <Group>
+        <Row icon="questionmark.circle" title={t('set.tutorial')} subtitle={t('set.tutorialSub')} onPress={() => router.push('/onboarding')} />
+      </Group>
+      <SectionHeader title={t('set.language')} />
+      <ThemedText themeColor="textSecondary" type="small" style={{ paddingHorizontal: 16 }}>{t('set.languageSub')}</ThemedText>
+      <LanguagePicker />
+
       {accountSupported ? (
         <>
           <SectionHeader title="Account" />

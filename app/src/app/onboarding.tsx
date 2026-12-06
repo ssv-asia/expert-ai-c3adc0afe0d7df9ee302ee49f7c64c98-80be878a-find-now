@@ -1,0 +1,82 @@
+import { router } from 'expo-router';
+import React, { useState } from 'react';
+import { Platform, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { SymbolView, type SFSymbol } from '@/components/icon';
+import { LanguagePicker } from '@/components/language-picker';
+import { ThemedText } from '@/components/themed-text';
+import { Button, PressableScale } from '@/components/ui';
+import { Fonts } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { showAddMenu } from '@/lib/add-menu';
+import { demoSupported, loadDemo } from '@/lib/demo';
+import { dialog } from '@/lib/dialog';
+import { markOnboardingSeen, useT } from '@/lib/i18n';
+
+const SLIDES: SFSymbol[] = ['questionmark.circle', 'camera', 'magnifyingglass', 'shippingbox', 'checkmark.circle', 'sparkles'];
+const LAST = SLIDES.length - 1;
+
+/** First-visit welcome guide: why, how, and a clear first step. Skippable at every step; replayable from Settings. */
+export default function Onboarding() {
+  const t = useT();
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const [i, setI] = useState(0);
+  const finish = () => { markOnboardingSeen(); router.back(); };
+  const startPhoto = () => { markOnboardingSeen(); router.back(); setTimeout(() => showAddMenu(null, null), 250); };
+  const startDemo = async () => {
+    markOnboardingSeen(); router.back();
+    try { await loadDemo(); } catch (e: any) { dialog('Demo failed', String(e?.message ?? e)); }
+  };
+  const n = i + 1;
+  return (
+    <View style={{ flex: 1, backgroundColor: theme.background, paddingTop: insets.top + 12, paddingBottom: insets.bottom + 20, paddingHorizontal: 24 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'flex-end', minHeight: 40 }}>
+        {i < LAST ? (
+          <PressableScale onPress={finish} accessibilityRole="button" accessibilityLabel={t('ob.skip')} hitSlop={12} style={{ paddingHorizontal: 12, paddingVertical: 8 }}>
+            <Text style={{ color: theme.textSecondary, fontSize: 16, fontWeight: '500' }}>{t('ob.skip')}</Text>
+          </PressableScale>
+        ) : null}
+      </View>
+
+      <View key={i} style={styles.slide} accessibilityLiveRegion="polite">
+        <View style={[styles.badge, { backgroundColor: theme.accentSoft }]}>
+          <SymbolView name={SLIDES[i]} size={56} tintColor={theme.accent} />
+        </View>
+        <ThemedText accessibilityRole="header" style={[styles.title, { fontFamily: Fonts.serif }]}>{t(`ob.${n}.title`)}</ThemedText>
+        <ThemedText themeColor="textSecondary" style={styles.body}>{t(`ob.${n}.body`)}</ThemedText>
+        {i === 0 ? <LanguagePicker /> : null}
+      </View>
+
+      <View style={styles.dots} accessibilityLabel={t('ob.step', { n, total: SLIDES.length })}>
+        {SLIDES.map((_, k) => (
+          <View key={k} style={{ width: k === i ? 22 : 8, height: 8, borderRadius: 4, backgroundColor: k === i ? theme.accent : theme.border }} />
+        ))}
+      </View>
+
+      {i < LAST ? (
+        <View style={{ flexDirection: 'row', gap: 12 }}>
+          {i > 0 ? <Button title={t('ob.back')} kind="secondary" onPress={() => setI(i - 1)} style={{ flex: 1 }} /> : null}
+          <Button title={t('ob.next')} onPress={() => setI(i + 1)} style={{ flex: 2 }} />
+        </View>
+      ) : (
+        <View style={{ gap: 12 }}>
+          <Button title={t('ob.photo')} icon="camera" onPress={startPhoto} />
+          {demoSupported ? <Button title={t('ob.demo')} kind="secondary" onPress={startDemo} /> : null}
+          <PressableScale onPress={finish} accessibilityRole="button" style={{ alignItems: 'center', paddingVertical: 10 }}>
+            <Text style={{ color: theme.textSecondary, fontSize: 16, fontWeight: '500' }}>{t('ob.explore')}</Text>
+          </PressableScale>
+        </View>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  slide: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, ...(Platform.OS === 'web' ? ({ animation: 'fn-fade 260ms ease-out' } as any) : null) },
+  badge: { width: 128, height: 128, borderRadius: 40, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
+  title: { fontSize: 32, lineHeight: 38, textAlign: 'center', fontWeight: '400' },
+  body: { fontSize: 17, lineHeight: 25, textAlign: 'center', maxWidth: 420 },
+  dots: { flexDirection: 'row', justifyContent: 'center', gap: 6, paddingBottom: 20 },
+});

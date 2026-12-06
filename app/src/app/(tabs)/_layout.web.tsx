@@ -1,3 +1,4 @@
+import { useT } from '@/lib/i18n';
 import { Tabs } from 'expo-router';
 import React from 'react';
 
@@ -11,6 +12,7 @@ const icon = (name: SFSymbol) =>
 
 // Web: a regular bottom tab bar (NativeTabs renders as a floating top pill in browsers).
 export default function TabsLayoutWeb() {
+  const t = useT();
   const theme = useTheme();
   return (
     <Tabs
@@ -26,9 +28,9 @@ export default function TabsLayoutWeb() {
         },
         tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
       }}>
-      <Tabs.Screen name="index" options={{ title: 'Places', tabBarIcon: icon('house') }} />
-      <Tabs.Screen name="scan" options={{ title: 'Scan', tabBarIcon: icon('qrcode.viewfinder') }} />
-      <Tabs.Screen name="settings" options={{ title: 'Settings', tabBarIcon: icon('gearshape') }} />
+      <Tabs.Screen name="index" options={{ title: t('tabs.places'), tabBarIcon: icon('house') }} />
+      <Tabs.Screen name="scan" options={{ title: t('tabs.scan'), tabBarIcon: icon('qrcode.viewfinder') }} />
+      <Tabs.Screen name="settings" options={{ title: t('tabs.settings'), tabBarIcon: icon('gearshape') }} />
     </Tabs>
   );
 }
