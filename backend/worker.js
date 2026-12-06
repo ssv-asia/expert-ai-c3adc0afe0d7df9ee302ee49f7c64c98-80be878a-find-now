@@ -1,4 +1,4 @@
-// Find Now API: accounts, per-record sync and photo storage.
+// Boxy API: accounts, per-record sync and photo storage.
 // Cloudflare Worker + D1 (SQL) + R2 (photos). No third-party services, no email sent.
 const ALLOWED = [/^https:\/\/find\.ssv\.asia$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/];
 const SESSION_MS = 90 * 24 * 3600 * 1000;
@@ -18,6 +18,9 @@ const LOGIN_TTL = 10 * 60 * 1000;
 // Free-plan guard rails. Workers and D1 simply stop at their free limits; R2 is the one thing that could bill, so it is
 // capped well under its free tier (10 GB stored, 1M writes a month).
 const LIB_CAP = 300 * 1024 * 1024;
+// Alpha testers get the "premium" allowance: a much larger photo quota per library (still inside the 8 GB service cap).
+const PREMIUM_EMAILS = new Set(['samarvirdi@gmail.com', 'parminder.chaand@gmail.com']);
+const PREMIUM_LIB_CAP = 2 * 1024 * 1024 * 1024;
 const GLOBAL_CAP = 8 * 1024 * 1024 * 1024;
 const OPS_CAP = 800000;
 
@@ -81,7 +84,7 @@ async function libraryList(env, userId) {
   return results;
 }
 
-const userView = (u) => ({ id: u.id, email: u.email, name: u.name, demo: !!u.demo });
+const userView = (u) => ({ id: u.id, email: u.email, name: u.name, demo: !!u.demo, premium: PREMIUM_EMAILS.has(String(u.email || '').toLowerCase()) });
 const cleanEmail = (e) => String(e || '').trim().toLowerCase();
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -334,7 +337,8 @@ async function route(req, env) {
         env.DB.prepare("SELECT v FROM meta WHERE k = 'bytes'").first(),
         env.DB.prepare('SELECT v FROM meta WHERE k = ?').bind(`ops:${month}`).first(),
       ]);
-      if ((lib?.bytes ?? 0) + body.byteLength > LIB_CAP) throw new HttpError(413, 'This library has reached its free photo storage limit (300 MB).');
+      const cap = PREMIUM_EMAILS.has(String(user.email || '').toLowerCase()) ? PREMIUM_LIB_CAP : LIB_CAP;
+      if ((lib?.bytes ?? 0) + body.byteLength > cap) throw new HttpError(413, `This library has reached its photo storage limit (${cap >= 1024 ** 3 ? cap / 1024 ** 3 + ' GB' : cap / 1024 ** 2 + ' MB'}).`);
       if ((total?.v ?? 0) + body.byteLength > GLOBAL_CAP || (ops?.v ?? 0) >= OPS_CAP) throw new HttpError(503, 'Photo uploads are paused for now to stay within the free service limits. Everything else keeps syncing.');
       const had = await env.PHOTOS.head(key);
       await env.PHOTOS.put(key, body, { httpMetadata: { contentType: kind === 'cutout' ? 'image/png' : 'image/jpeg' } });

@@ -219,3 +219,39 @@ export function expiryState(n: InvNode, now: number): 'expired' | 'soon' | null 
   if (n.expires_at - now < 14 * 86400000) return 'soon';
   return null;
 }
+
+// ------------------------------------------------------------ contents and lending
+
+export type Stats = { items: number; boxes: number };
+const statsCache = new WeakMap<Inventory, Map<string, Stats>>();
+
+/** Everything underneath a node, counted once per inventory load: items, and boxes/furniture. */
+export function contentStats(inv: Inventory, n: InvNode): Stats {
+  let m = statsCache.get(inv);
+  if (!m) statsCache.set(inv, (m = new Map()));
+  const hit = m.get(n.id);
+  if (hit) return hit;
+  const s: Stats = { items: 0, boxes: 0 };
+  for (const c of inv.children.get(n.id) ?? []) {
+    if (c.kind === 'item') s.items += 1;
+    else if (c.kind !== 'room') s.boxes += 1;
+    if (c.child_count > 0) {
+      const sub = contentStats(inv, c);
+      s.items += sub.items;
+      s.boxes += sub.boxes;
+    }
+  }
+  m.set(n.id, s);
+  return s;
+}
+
+/** Everything currently lent out, longest ago first, so the oldest loan is the first thing you see. */
+export function lentList(inv: Inventory): InvNode[] {
+  return inv.list.filter((n) => n.status === 'lent').sort((a, b) => (a.lent_at ?? a.updated_at) - (b.lent_at ?? b.updated_at));
+}
+
+/** First few child names, for the "what is inside" line. */
+export function previewNames(inv: Inventory, n: InvNode, max = 3): { names: string[]; more: number } {
+  const kids = inv.children.get(n.id) ?? [];
+  return { names: kids.slice(0, max).map((k) => k.name || 'Untitled'), more: Math.max(0, kids.length - max) };
+}

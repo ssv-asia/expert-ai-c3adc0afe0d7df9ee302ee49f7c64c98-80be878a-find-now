@@ -66,7 +66,7 @@ const ok = (c, m) => { console.log(c ? 'PASS' : 'FAIL', m); if (!c) process.exit
 
   // go to Find tab and search
   await page.goto(url);
-  await page.getByText('Find Now', { exact: true }).first().waitFor();
+  await page.getByText('Boxy', { exact: true }).first().waitFor();
   const persisted = await page.getByText('Bedroom').first().waitFor({ timeout: 10000 }).then(() => true, () => false);
   ok(persisted, 'data persisted across reload (IndexedDB)');
 

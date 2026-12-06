@@ -172,7 +172,7 @@ export async function createNode(input: NodeInput, opts: { id?: string; silent?:
   return (await getNode(id))!;
 }
 
-export type NodePatch = Partial<Pick<NodeRow, 'kind' | 'name' | 'notes' | 'photo_uri' | 'cutout_uri' | 'qty' | 'expires_at'>>;
+export type NodePatch = Partial<Pick<NodeRow, 'kind' | 'name' | 'notes' | 'photo_uri' | 'cutout_uri' | 'qty' | 'expires_at' | 'color' | 'code'>>;
 
 export async function updateNode(id: string, patch: NodePatch) {
   const db = await getDb();

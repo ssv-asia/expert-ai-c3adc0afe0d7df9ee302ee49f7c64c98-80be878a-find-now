@@ -1,14 +1,19 @@
 import qrGenerator from 'qrcode-generator';
 
-const PREFIX = 'findnow://node/';
+// Labels hold a normal web link, so the phone's own camera opens Boxy straight to the box (and installed apps catch it).
+// Older labels (findnow://node/<id>) still scan inside the app.
+const ORIGIN = 'https://find.ssv.asia';
+const LEGACY = 'findnow://node/';
 
 export function nodeQrPayload(id: string): string {
-  return `${PREFIX}${id}`;
+  return `${ORIGIN}/n/${id}`;
 }
 
 export function parseNodeQr(data: string): string | null {
   const t = data.trim();
-  return t.startsWith(PREFIX) ? t.slice(PREFIX.length) || null : null;
+  if (t.startsWith(LEGACY)) return t.slice(LEGACY.length) || null;
+  const m = /^https?:\/\/[^/\s]+\/n\/([A-Za-z0-9_-]{8,64})\/?(?:[?#].*)?$/.exec(t);
+  return m ? m[1] : null;
 }
 
 /** QR as an SVG string (works for on-screen SvgXml and for print HTML). */

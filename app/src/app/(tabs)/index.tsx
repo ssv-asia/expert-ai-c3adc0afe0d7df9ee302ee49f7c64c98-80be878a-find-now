@@ -1,11 +1,16 @@
 import React, { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BackupReminder } from '@/components/backup-reminder';
-import { FloatingBar } from '@/components/floating-bar';
 import { SymbolView } from '@/components/icon';
-import { NodeGrid } from '@/components/node-views';
+import { NodeGrid, openNode } from '@/components/node-views';
+import { NodeRowList, SmallGrid, SmallThumb } from '@/components/node-rows';
+import { TreeView } from '@/components/tree-view';
+import { returnNode } from '@/db/activity';
+import { useLayout } from '@/lib/layout';
+import { usePrefs } from '@/lib/prefs';
+import { ViewSwitcher } from '@/components/view-switcher';
 import { OutlineResults } from '@/components/outline';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Chip, EmptyState, PressableScale } from '@/components/ui';
@@ -22,12 +27,14 @@ import {
   VIEW_LABEL,
   expiryState,
   hitsToOutline,
+  lentList,
   matchesView,
   pathOf,
   searchInventory,
   sortNodes,
   useInventory,
   type HomeSort,
+  type Inventory,
   type ViewFilter,
 } from '@/lib/inventory';
 import { timeAgo, useNow } from '@/lib/time';
@@ -39,6 +46,8 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const t = useT();
   const { inv, ready } = useInventory();
+  const prefs = usePrefs();
+  const { wide } = useLayout();
   // First visit on an empty library: show the welcome guide once. Existing users and automated browsers skip it.
   const onboardChecked = React.useRef(false);
   React.useEffect(() => {
@@ -113,25 +122,9 @@ export default function HomeScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: theme.background }}>
       <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 16, gap: 12, paddingBottom: 8 }}>
-        <ThemedText style={styles.title} accessibilityRole="header">Find Now</ThemedText>
-        <View style={[styles.search, { backgroundColor: theme.backgroundElement }]}>
-          <SymbolView name="magnifyingglass" size={18} tintColor={theme.textSecondary} />
-          <TextInput
-            value={query}
-            onChangeText={setQuery}
-            placeholder={t('home.search')}
-            placeholderTextColor={theme.textSecondary}
-            autoCapitalize="none"
-            autoCorrect={false}
-            returnKeyType="search"
-            accessibilityLabel="Search inventory"
-            style={[styles.input, { color: theme.text }]}
-          />
-          {searching ? (
-            <PressableScale onPress={() => setQuery('')} accessibilityLabel="Clear search" hitSlop={10}>
-              <SymbolView name="xmark.circle.fill" size={18} tintColor={theme.textSecondary} />
-            </PressableScale>
-          ) : null}
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          {wide ? <ThemedText style={styles.titleSmall} accessibilityRole="header">{t('tabs.places')}</ThemedText> : <ThemedText style={styles.title} accessibilityRole="header">Boxy</ThemedText>}
+          {inv.list.length > 0 ? <ViewSwitcher mode={prefs.view} /> : null}
         </View>
         {inv.list.length > 0 ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 16 }} keyboardShouldPersistTaps="handled">
@@ -170,21 +163,101 @@ export default function HomeScreen() {
           <EmptyState symbol="checkmark.circle" title="Nothing here" body={expiringOnly ? 'Nothing is expiring soon.' : 'No entries of this kind yet.'} />
         ) : (
           <>
+            <LentStrip inv={inv} now={now} />
             <BackupReminder />
-            <NodeGrid nodes={visible} subtitleFor={subtitleFor} flagFor={flagFor} />
+            {prefs.view === 'cards' ? <NodeGrid nodes={visible} subtitleFor={subtitleFor} flagFor={flagFor} />
+              : prefs.view === 'grid' ? <SmallGrid nodes={visible} inv={inv} now={now} />
+              : prefs.view === 'tree' ? <TreeView inv={inv} now={now} />
+              : <NodeRowList nodes={visible} inv={inv} mode={prefs.view} now={now} />}
             <ThemedText themeColor="textSecondary" style={{ textAlign: 'center', fontSize: 12, paddingTop: 4 }}>
               {nodes.length} {nodes.length === 1 ? 'entry' : 'entries'}{nodes[0] && sort === 'modified' ? ` · latest edit ${timeAgo(nodes[0].updated_at)}` : ''}
             </ThemedText>
           </>
         )}
       </ScrollView>
-      <FloatingBar parentId={null} parentKind={null} hideSearch />
+      {wide ? null : <BottomSearch query={query} setQuery={setQuery} placeholder={t('home.search')} bottom={insets.bottom + 12} onAdd={() => showAddMenu(null, null)} />}
+    </View>
+  );
+}
+
+/** Everything that is out on loan, at the top of the home screen, with a one-tap "got it back". */
+function LentStrip({ inv, now }: { inv: Inventory; now: number }) {
+  const theme = useTheme();
+  const t = useT();
+  const list = lentList(inv);
+  if (!list.length) return null;
+  return (
+    <View style={{ marginHorizontal: 16, marginBottom: 12, borderRadius: 16, backgroundColor: '#F08A0018', borderWidth: 1, borderColor: '#F08A0055', padding: 12, gap: 8 }} accessibilityLabel={t('lent.title')}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <SymbolView name="arrow.triangle.swap" size={16} tintColor="#C26E00" />
+        <ThemedText type="smallBold" style={{ color: '#C26E00' }}>{t('lent.title')} · {list.length}</ThemedText>
+      </View>
+      {list.slice(0, 6).map((n) => {
+        const days = Math.max(0, Math.floor((now - (n.lent_at ?? n.updated_at)) / 86400000));
+        const overdue = n.lent_due != null && n.lent_due < now;
+        return (
+          <View key={n.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <PressableScale onPress={() => openNode(n.id)} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 0 }} accessibilityLabel={`${n.name}, ${n.lent_to ? t('lent.to', { who: n.lent_to }) : t('lent.out')}`}>
+              <SmallThumb node={n} size={40} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <ThemedText type="smallBold" numberOfLines={1}>{n.name || 'Untitled'}</ThemedText>
+                <ThemedText themeColor="textSecondary" numberOfLines={1} style={{ fontSize: 13 }}>
+                  {n.lent_to ? t('lent.to', { who: n.lent_to }) : t('lent.out')} · {days === 0 ? 'today' : `${days} d`}{overdue ? ` · ${t('lent.overdue')}` : ''}
+                </ThemedText>
+              </View>
+            </PressableScale>
+            <PressableScale onPress={() => returnNode(n.id)} accessibilityLabel={`${t('lent.back')}: ${n.name}`} style={{ backgroundColor: theme.accent, paddingHorizontal: 12, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ color: theme.onAccent, fontWeight: '700', fontSize: 13 }}>{t('lent.back')}</Text>
+            </PressableScale>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+function SearchField({ query, setQuery, placeholder }: { query: string; setQuery: (s: string) => void; placeholder: string }) {
+  const theme = useTheme();
+  const searching = query.trim().length > 0;
+  return (
+    <View style={[styles.search, { flex: 1, backgroundColor: theme.backgroundElement, borderWidth: 1, borderColor: theme.border, shadowColor: theme.shadow, shadowOpacity: 0.1, shadowRadius: 10, shadowOffset: { width: 0, height: 3 } }]}>
+      <SymbolView name="magnifyingglass" size={18} tintColor={theme.textSecondary} />
+      <TextInput
+        value={query}
+        onChangeText={setQuery}
+        placeholder={placeholder}
+        placeholderTextColor={theme.textSecondary}
+        autoCapitalize="none"
+        autoCorrect={false}
+        returnKeyType="search"
+        accessibilityLabel="Search inventory"
+        style={[styles.input, { color: theme.text }]}
+      />
+      {searching ? (
+        <PressableScale onPress={() => setQuery('')} accessibilityLabel="Clear search" hitSlop={10}>
+          <SymbolView name="xmark.circle.fill" size={18} tintColor={theme.textSecondary} />
+        </PressableScale>
+      ) : null}
+    </View>
+  );
+}
+
+/** Search lives at the bottom on a phone, where a thumb reaches it, next to the add button. */
+function BottomSearch({ query, setQuery, placeholder, bottom, onAdd }: { query: string; setQuery: (s: string) => void; placeholder: string; bottom: number; onAdd: () => void }) {
+  const theme = useTheme();
+  return (
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingBottom: bottom, paddingTop: 14, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: theme.background + 'EE' }}>
+      <SearchField query={query} setQuery={setQuery} placeholder={placeholder} />
+      <PressableScale onPress={onAdd} accessibilityLabel="Add" style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: theme.accent, alignItems: 'center', justifyContent: 'center', shadowColor: theme.shadow, shadowOpacity: 0.22, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } }}>
+        <SymbolView name="plus" size={26} tintColor={theme.onAccent} />
+      </PressableScale>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  titleSmall: { fontFamily: Fonts.serif, fontSize: 34, lineHeight: 40, fontWeight: '400', letterSpacing: -0.3 },
   title: { fontFamily: Fonts.serif, fontSize: 46, lineHeight: 50, fontWeight: '400', letterSpacing: -0.5 },
-  search: { height: 48, borderRadius: 24, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16 },
-  input: { flex: 1, minWidth: 0, fontSize: 17, height: 48, outlineStyle: 'none' } as any,
+  search: { height: 54, borderRadius: 27, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 18 },
+  input: { flex: 1, minWidth: 0, fontSize: 17, height: 52, outlineStyle: 'none' } as any,
 });

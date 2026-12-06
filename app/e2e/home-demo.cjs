@@ -29,9 +29,12 @@ const ok = (c, m) => { console.log(c ? 'PASS' : 'FAIL', m); if (!c) process.exit
   await page.getByLabel('Mark as seen just now').click();
   await page.getByText('Last seen just now').waitFor({ timeout: 5000 });
   ok(true, '"I saw it" updates last seen to just now');
-  await page.getByText('Lent out', { exact: true }).click();
+  await page.getByText('Lent out…', { exact: true }).click();
+  await page.getByLabel('Who has it?').fill('Sam');
+  await page.getByLabel('Mark as lent').click();
   await page.waitForTimeout(500);
-  ok(/Marked "lent"/.test(await body()), 'status change is recorded in the history');
+  ok(/Lent to Sam/.test(await body()), 'lending shows who has it');
+  ok(/Lent out to Sam/.test(await body()), 'lending is recorded in the history');
   await page.getByText('Set expiry').click();
   await page.getByText('+1 week').click();
   await page.getByText(/^Expires /).waitFor({ timeout: 5000 });
@@ -41,7 +44,7 @@ const ok = (c, m) => { console.log(c ? 'PASS' : 'FAIL', m); if (!c) process.exit
   await search.fill('');
   await page.getByText(/^Items 31/).click();
   await page.waitForTimeout(500);
-  ok(/Lent out/.test(await body()), 'lent items are flagged on the tile');
+  ok(/Lent to Sam|Lent out/.test(await body()), 'lent items are flagged in the list');
   await page.getByText(/^Expiring/).click();
   await page.waitForTimeout(500);
   ok(/Expired|Expires/.test(await body()), 'Expiring filter shows dated items');

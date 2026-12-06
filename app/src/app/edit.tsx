@@ -9,7 +9,8 @@ import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } fro
 import { ThemedText } from '@/components/themed-text';
 import { FieldInputs } from '@/components/field-inputs';
 import { Button, Chip, PressableScale } from '@/components/ui';
-import { useQuery } from '@/db';
+import { BOX_COLORS, BOX_COLOR_KEYS } from '@/constants/box-colors';
+import { getDb, useQuery } from '@/db';
 import { getFieldValues, getRootId, listFieldsForNode, setFieldValues, type FieldDef } from '@/db/fields';
 import { createNode, getNode, getTags, normalizeTag, setTags as saveTags, updateNode } from '@/db/nodes';
 import { KIND_LABEL, NODE_KINDS, defaultChildKind, type NodeKind } from '@/db/types';
@@ -35,6 +36,8 @@ export default function EditScreen() {
   const [tags, setTags] = useState<string[]>([]);
   const [tagDraft, setTagDraft] = useState('');
   const [saving, setSaving] = useState(false);
+  const [color, setColor] = useState<string | null>(null);
+  const [code, setCode] = useState('');
   const [values, setValues] = useState<Record<string, string>>({});
   // Live, so fields added through "Manage fields" appear here when you come back.
   const targetId = id || pid || '';
@@ -53,6 +56,8 @@ export default function EditScreen() {
       setNotes(n.notes ?? '');
       setKind(n.kind);
       setQty(n.qty);
+      setColor(n.color);
+      setCode(n.code ?? '');
       setPhoto(n.photo_uri);
       setOldPhoto(n.photo_uri);
       setTags(await getTags(id));
@@ -86,6 +91,12 @@ export default function EditScreen() {
     setSaving(true);
     try {
       const finalName = name.trim() || 'Untitled';
+      const finalCode = kind === 'item' ? null : code.trim().toUpperCase().replace(/\s+/g, '-').slice(0, 14) || null;
+      if (finalCode) {
+        const db = await getDb();
+        const clash = await db.getFirstAsync<{ name: string }>('SELECT name FROM nodes WHERE code = ? AND id != ? AND deleted_at IS NULL', [finalCode, id ?? '']);
+        if (clash) { dialog(t('code.label'), `“${finalCode}” is already used by “${clash.name || 'Untitled'}”. Pick another code name.`); setSaving(false); return; }
+      }
       if (editing && id) {
         await updateNode(id, {
           name: finalName,
@@ -93,6 +104,8 @@ export default function EditScreen() {
           kind,
           qty: kind === 'item' ? qty : 1,
           photo_uri: photo,
+          color,
+          ...(kind !== 'item' && finalCode ? { code: finalCode } : {}),
           // A new photo invalidates any old cut-out.
           ...(photo !== oldPhoto ? { cutout_uri: null } : {}),
         });
@@ -109,6 +122,7 @@ export default function EditScreen() {
           photo_uri: photo,
           tags,
         });
+        if (color || finalCode) await updateNode(created.id, { ...(color ? { color } : {}), ...(finalCode ? { code: finalCode } : {}) });
         if (defs.length) await setFieldValues(created.id, defs, values);
       }
       router.back();
@@ -186,6 +200,30 @@ export default function EditScreen() {
               ))}
             </View>
           </View>
+
+          <View style={{ gap: 8 }}>
+            <ThemedText type="smallBold" themeColor="textSecondary">{t('color.label').toUpperCase()}</ThemedText>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+              <PressableScale onPress={() => setColor(null)} accessibilityLabel={t('color.none')} accessibilityRole="radio" accessibilityState={{ selected: color === null }}
+                style={{ width: 38, height: 38, borderRadius: 19, borderWidth: 2, borderColor: color === null ? theme.accent : theme.border, alignItems: 'center', justifyContent: 'center' }}>
+                <SymbolView name="xmark" size={14} tintColor={theme.textSecondary} />
+              </PressableScale>
+              {BOX_COLOR_KEYS.map((k) => (
+                <PressableScale key={k} onPress={() => setColor(k)} accessibilityLabel={t('color.' + k)} accessibilityRole="radio" accessibilityState={{ selected: color === k }}
+                  style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: BOX_COLORS[k], borderWidth: 3, borderColor: color === k ? theme.text : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+                  {color === k ? <SymbolView name="checkmark" size={16} tintColor="#fff" /> : null}
+                </PressableScale>
+              ))}
+            </View>
+          </View>
+
+          {kind !== 'item' ? (
+            <View style={{ gap: 6 }}>
+              <ThemedText type="smallBold" themeColor="textSecondary">{t('code.label').toUpperCase()}</ThemedText>
+              <TextInput value={code} onChangeText={setCode} placeholder="A05" placeholderTextColor={theme.textSecondary} autoCapitalize="characters" autoCorrect={false} maxLength={14} accessibilityLabel={t('code.label')} style={inputStyle} />
+              <ThemedText themeColor="textSecondary" type="small">{t('code.hint')}</ThemedText>
+            </View>
+          ) : null}
 
           {kind === 'item' ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>

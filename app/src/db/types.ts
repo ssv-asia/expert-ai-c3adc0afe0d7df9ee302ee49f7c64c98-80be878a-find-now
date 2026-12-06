@@ -49,6 +49,11 @@ export type NodeRow = {
   last_seen_at: number | null;
   last_seen_by: string | null;
   expires_at: number | null;
+  /** Colour label for quick visual identification (a key of BOX_COLORS), or null. */
+  color: string | null;
+  lent_to: string | null;
+  lent_at: number | null;
+  lent_due: number | null;
   created_at: number;
   updated_at: number;
   deleted_at: number | null;

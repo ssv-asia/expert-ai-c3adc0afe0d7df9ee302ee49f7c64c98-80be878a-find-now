@@ -1,8 +1,8 @@
 {
   "id": "/",
   "lang": "en",
-  "name": "Find Now",
-  "short_name": "Find Now",
+  "name": "Boxy",
+  "short_name": "Boxy",
   "description": "Organise your home from rooms down to items.",
   "start_url": "/",
   "scope": "/",

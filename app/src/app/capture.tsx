@@ -359,7 +359,7 @@ export default function CaptureScreen() {
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 32 }}>
           <Text style={{ color: '#fff', fontSize: 22, fontWeight: '600', textAlign: 'center' }}>{t('cap.takePhoto')}</Text>
           <Text style={{ color: '#ffffffb0', fontSize: 15, textAlign: 'center' }}>
-            Opens your camera. Find Now names it, cuts it out and files it.
+            Opens your camera. Boxy names it, cuts it out and files it.
           </Text>
         </View>
         <View style={[styles.bottomBar, { paddingBottom: insets.bottom + 24 }]}>

@@ -1,4 +1,4 @@
-// QR scanning in a browser with no built-in barcode detector: a fake camera "shows" a Find Now label.
+// QR scanning in a browser with no built-in barcode detector: a fake camera "shows" a Boxy label.
 // Needs ffmpeg to turn the QR image into a video for Chromium's fake camera.
 const { chromium } = require('playwright');
 const qrGenerator = require('qrcode-generator');
@@ -23,7 +23,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'findnow-scan-'));
   await page.goto('http://localhost:4173/');
   await page.getByText('Scan', { exact: true }).first().click();
   const found = await page.getByText('Not found').waitFor({ timeout: 60000 }).then(() => true, () => false);
-  ok(found, 'a Find Now QR label shown to the camera is decoded and looked up');
+  ok(found, 'a Boxy QR label shown to the camera is decoded and looked up');
   ok(external.length === 0, 'no request left localhost (decoder served from our own site) ' + external.slice(0, 2));
   ok(errors.length === 0, 'no page errors ' + errors.slice(0, 2));
   await b.close();

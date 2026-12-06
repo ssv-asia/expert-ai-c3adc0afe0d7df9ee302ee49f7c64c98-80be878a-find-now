@@ -63,7 +63,7 @@ const phone = devices['iPhone 13'];
   await page.getByRole('tab', { name: /Settings/ }).waitFor({ timeout: 20000 });
   // Settings: install help for iPhone
   await page.getByRole('tab', { name: /Settings/ }).click();
-  await page.getByText('Add Find Now to your Home Screen', { exact: true }).waitFor({ timeout: 10000 });
+  await page.getByText('Add Boxy to your Home Screen', { exact: true }).waitFor({ timeout: 10000 });
   ok(true, 'Settings explains Add to Home Screen on iPhone');
 
   console.log('console errors:', errors.length);

@@ -3,6 +3,8 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { Platform, View, useColorScheme } from 'react-native';
 
+import { DesktopSidebar } from '@/components/desktop-sidebar';
+import { useLayout } from '@/lib/layout';
 import { GestureRoot } from '@/components/gesture-root';
 import { Colors } from '@/constants/theme';
 import { getDb } from '@/db';
@@ -18,6 +20,7 @@ export default function RootLayout() {
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const colors = Colors[scheme];
   const [ready, setReady] = useState(false);
+  const { wide } = useLayout();
 
   useEffect(() => {
     getDb()
@@ -54,7 +57,10 @@ export default function RootLayout() {
       <ThemeProvider value={theme}>
         <StatusBar style="auto" />
         <View style={{ flex: 1, backgroundColor: colors.background }}>
-        <View style={Platform.OS === 'web' ? { flex: 1, width: '100%', maxWidth: 640, alignSelf: 'center' } : { flex: 1 }}>
+        <View style={{ flex: 1, flexDirection: 'row' }}>
+        {wide ? <DesktopSidebar /> : null}
+        <View style={{ flex: 1 }}>
+        <View style={Platform.OS === 'web' ? { flex: 1, width: '100%', maxWidth: wide ? 1000 : 640, alignSelf: wide ? 'flex-start' : 'center' } : { flex: 1 }}>
         <Stack screenOptions={{
           headerBackButtonDisplayMode: 'minimal',
           headerTitleAlign: 'center',
@@ -64,6 +70,7 @@ export default function RootLayout() {
         }}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="node/[id]" options={{ title: '' }} />
+          <Stack.Screen name="n/[id]" options={{ headerShown: false }} />
           <Stack.Screen name="search" options={{ title: 'Search', headerShown: false, animation: 'fade' }} />
           <Stack.Screen name="capture" options={{ headerShown: false, presentation: 'fullScreenModal' }} />
           <Stack.Screen name="edit" options={{ presentation: 'modal', title: 'Edit' }} />
@@ -74,6 +81,8 @@ export default function RootLayout() {
           <Stack.Screen name="cutout" options={{ presentation: 'modal', title: 'Edit cut-out' }} />
           <Stack.Screen name="label" options={{ presentation: 'modal', title: 'QR Label' }} />
         </Stack>
+        </View>
+        </View>
         </View>
         </View>
         <DialogHost />

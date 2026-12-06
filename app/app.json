@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Find Now",
+    "name": "Boxy",
     "slug": "find-now",
     "version": "0.1.0",
     "orientation": "portrait",
@@ -48,14 +48,14 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Find Now uses the camera to photograph your places, boxes and items, and to scan QR labels.",
+          "cameraPermission": "Boxy uses the camera to photograph your places, boxes and items, and to scan QR labels.",
           "recordAudioAndroid": false
         }
       ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "Find Now lets you pick existing photos of your places, boxes and items."
+          "photosPermission": "Boxy lets you pick existing photos of your places, boxes and items."
         }
       ]
     ],

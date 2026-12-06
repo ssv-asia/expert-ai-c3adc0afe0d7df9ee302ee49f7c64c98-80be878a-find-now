@@ -96,7 +96,7 @@ export async function markSeen(nodeId: string) {
 export async function setStatus(nodeId: string, status: NodeStatus, note?: string) {
   const db = await getDb();
   const now = Date.now();
-  await db.runAsync('UPDATE nodes SET status = ?, updated_at = ? WHERE id = ?', [status, now, nodeId]);
+  await db.runAsync(status === 'lent' ? 'UPDATE nodes SET status = ?, updated_at = ? WHERE id = ?' : 'UPDATE nodes SET status = ?, lent_to = NULL, lent_at = NULL, lent_due = NULL, updated_at = ? WHERE id = ?', [status, now, nodeId]);
   await logEvent(nodeId, 'status', { status, note: note ?? null }, now);
   notifyDataChanged();
 }
@@ -118,9 +118,31 @@ export function describeEvent(e: NodeEvent, people: Person[]): string {
     case 'created': return `Added${by}`;
     case 'seen': return `Seen${by}`;
     case 'moved': return `Moved to ${d?.to ?? 'a new place'}${by}`;
-    case 'status': return `Marked "${d?.status ?? ''}"${by}`;
+    case 'status':
+      if (d?.status === 'lent') return `Lent out${d?.note ? ' ' + d.note : ''}${by}`;
+      if (d?.note === 'back') return `Back home${by}`;
+      return `Marked "${d?.status ?? ''}"${by}`;
     case 'expiry': return d?.expiresAt ? `Expiry set to ${new Date(d.expiresAt).toLocaleDateString()}${by}` : `Expiry cleared${by}`;
     case 'photo': return `Photo changed${by}`;
     default: return `Edited${by}`;
   }
+}
+
+/** Lend something to someone. The main screen lists everything that is out, so it does not get forgotten. */
+export async function lendNode(nodeId: string, to: string, dueAt: number | null = null) {
+  const db = await getDb();
+  const now = Date.now();
+  const who = to.trim();
+  await db.runAsync("UPDATE nodes SET status = 'lent', lent_to = ?, lent_at = ?, lent_due = ?, updated_at = ? WHERE id = ?", [who || null, now, dueAt, now, nodeId]);
+  await logEvent(nodeId, 'status', { status: 'lent', note: who ? `to ${who}` : null }, now);
+  notifyDataChanged();
+}
+
+/** It is back. One tap. */
+export async function returnNode(nodeId: string) {
+  const db = await getDb();
+  const now = Date.now();
+  await db.runAsync("UPDATE nodes SET status = 'active', lent_to = NULL, lent_at = NULL, lent_due = NULL, last_seen_at = ?, updated_at = ? WHERE id = ?", [now, now, nodeId]);
+  await logEvent(nodeId, 'status', { status: 'active', note: 'back' }, now);
+  notifyDataChanged();
 }

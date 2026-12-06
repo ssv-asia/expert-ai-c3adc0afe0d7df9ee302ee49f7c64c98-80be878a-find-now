@@ -23,6 +23,7 @@ import { localMlSupported } from '@/lib/ml';
 import { accountSupported } from '@/lib/account';
 import { useAccount } from '@/lib/account-hook';
 import { LanguagePicker } from '@/components/language-picker';
+import { APP_COLORS, setPref, usePrefs } from '@/lib/prefs';
 import { useT } from '@/lib/i18n';
 import { promptInstall, useInstallState } from '@/lib/install';
 
@@ -83,6 +84,7 @@ function Group({ children }: { children: React.ReactNode }) {
 }
 
 export default function SettingsScreen() {
+  const prefs = usePrefs();
   const t = useT();
   const { data: total } = useQuery(countNodes, []);
   const [busy, setBusy] = useState(false);
@@ -130,6 +132,19 @@ export default function SettingsScreen() {
       <Group>
         <Row icon="questionmark.circle" title={t('set.tutorial')} subtitle={t('set.tutorialSub')} onPress={() => router.push('/onboarding')} />
       </Group>
+      <SectionHeader title={t('set.appColor')} />
+      <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14, paddingHorizontal: 16, paddingVertical: 8 }}>
+        {Object.keys(APP_COLORS).map((k) => {
+          const hex = APP_COLORS[k] ?? theme.text;
+          const on = prefs.appColor === k;
+          return (
+            <PressableScale key={k} onPress={() => setPref('appColor', k)} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={t('color.' + k)}
+              style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: hex, borderWidth: 3, borderColor: on ? theme.background : 'transparent', alignItems: 'center', justifyContent: 'center', outlineWidth: 0, boxShadow: on ? `0 0 0 2px ${hex}` : 'none' } as any}>
+              {on ? <SymbolView name="checkmark" size={18} tintColor={k === 'ink' ? theme.background : '#fff'} /> : null}
+            </PressableScale>
+          );
+        })}
+      </View>
       <SectionHeader title={t('set.language')} />
       <ThemedText themeColor="textSecondary" type="small" style={{ paddingHorizontal: 16 }}>{t('set.languageSub')}</ThemedText>
       <LanguagePicker />
@@ -333,7 +348,7 @@ export default function SettingsScreen() {
               subtitle={
                 persisted
                   ? 'Your data lives on this device only.'
-                  : 'Safari can clear unused sites after about a week. Add Find Now to your Home Screen and back up regularly.'
+                  : 'Safari can clear unused sites after about a week. Add Boxy to your Home Screen and back up regularly.'
               }
             />
           </Group>
@@ -349,7 +364,7 @@ export default function SettingsScreen() {
               title={t('s.loadDemo')}
               subtitle={t('s.loadDemoSub')}
               onPress={() =>
-                dialog('Replace your library with the demo?', 'Everything currently in Find Now on this device will be removed.', [
+                dialog('Replace your library with the demo?', 'Everything currently in Boxy on this device will be removed.', [
                   { text: 'Cancel', style: 'cancel' },
                   { text: 'Load demo', style: 'destructive', onPress: () => run('Demo', async () => { await loadDemo(); router.navigate('/'); }) },
                 ])
@@ -376,7 +391,7 @@ export default function SettingsScreen() {
       </Group>
 
       <ThemedText themeColor="textSecondary" type="small" style={{ textAlign: 'center', marginTop: 24 }}>
-        Find Now · version 0.1.0
+        Boxy · version 0.1.0
       </ThemedText>
     </TabScreen>
   );
