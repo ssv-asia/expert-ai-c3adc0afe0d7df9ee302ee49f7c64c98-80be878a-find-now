@@ -64,21 +64,21 @@ function toBlob(canvas: HTMLCanvasElement, quality: number): Promise<Blob> {
 }
 
 /** A stored photo should be tens of kilobytes, not megabytes: aim for under ~90 KB by lowering quality, then size. */
-const TARGET_BYTES = 90_000;
+const TARGET_BYTES = 30_000;
 async function encodeSmall(bmp: ImageBitmap, maxEdge: number): Promise<Blob> {
   let edge = maxEdge;
-  let q = 0.72;
+  let q = 0.62;
   let blob = await toBlob(drawScaled(bmp, edge), q);
-  for (let i = 0; i < 12 && blob.size > TARGET_BYTES; i++) {
-    if (q > 0.5) q -= 0.07;
-    else if (edge > 480) edge = Math.max(480, Math.round(edge * 0.86));
+  for (let i = 0; i < 16 && blob.size > TARGET_BYTES; i++) {
+    if (q > 0.4) q -= 0.06;
+    else if (edge > 360) edge = Math.max(360, Math.round(edge * 0.88));
     else break;
     blob = await toBlob(drawScaled(bmp, edge), q);
   }
   return blob;
 }
 
-export async function savePhoto(sourceUri: string, maxEdge = 800): Promise<string> {
+export async function savePhoto(sourceUri: string, maxEdge = 720): Promise<string> {
   const bmp = await decode(sourceUri);
   const blob = await encodeSmall(bmp, maxEdge);
   bmp.close?.();
