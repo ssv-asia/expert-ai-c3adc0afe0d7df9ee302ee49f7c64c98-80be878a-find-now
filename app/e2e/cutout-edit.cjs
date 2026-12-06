@@ -42,7 +42,8 @@ const IMG = process.env.ML_TEST_IMAGE || path.join(__dirname, 'fixtures', 'dog.j
   await page.getByText('Large', { exact: true }).click();
   await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.35);
   await page.mouse.down();
-  for (let i = 0; i <= 12; i++) await page.mouse.move(box.x + box.width * (0.3 + 0.04 * i), box.y + box.height * (0.35 + 0.02 * i));
+  // zig-zag through the middle so the stroke reliably crosses the object whatever the model returned
+  for (let r = 0; r < 5; r++) for (let i = 0; i <= 12; i++) await page.mouse.move(box.x + box.width * (r % 2 ? 0.8 - 0.05 * i : 0.2 + 0.05 * i), box.y + box.height * (0.3 + 0.1 * r));
   await page.mouse.up();
   await page.getByText('Done', { exact: true }).click();
   await page.getByText('Refine', { exact: true }).waitFor({ timeout: 30000 });
