@@ -50,6 +50,7 @@ jobs:
           node e2e/sharp-guard.cjs
           node e2e/corrections.cjs
           node e2e/cutout-edit.cjs
+          node e2e/repeat-visit.cjs
           ML_TEST_IMAGE=e2e/fixtures/dog.jpg node e2e/ml.cjs
   api:
     runs-on: ubuntu-latest

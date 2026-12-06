@@ -1,10 +1,12 @@
-import { Ionicons } from '@expo/vector-icons';
 import type { SFSymbol } from 'expo-symbols';
 import React from 'react';
+import { Text } from 'react-native';
+
+import { GLYPHS } from './icon-glyphs';
 
 export type { SFSymbol };
 
-type IonName = React.ComponentProps<typeof Ionicons>['name'];
+type IonName = string;
 
 // SF Symbol name -> Ionicons glyph for browsers (which have no SF Symbols).
 const MAP: Partial<Record<string, IonName>> = {
@@ -64,5 +66,13 @@ export function SymbolView({
   [key: string]: unknown;
 }) {
   const ion = MAP[name] ?? 'ellipse-outline';
-  return <Ionicons name={ion} size={size * 1.05} color={tintColor ?? '#000'} />;
+  const px = size * 1.05;
+  return (
+    <Text
+      aria-hidden
+      selectable={false}
+      style={{ fontFamily: 'FindNowIcons', fontSize: px, lineHeight: px, width: px, height: px, textAlign: 'center', color: tintColor ?? '#000', fontStyle: 'normal', fontWeight: 'normal' } as any}>
+      {GLYPHS[ion] ?? GLYPHS['ellipse-outline']}
+    </Text>
+  );
 }
