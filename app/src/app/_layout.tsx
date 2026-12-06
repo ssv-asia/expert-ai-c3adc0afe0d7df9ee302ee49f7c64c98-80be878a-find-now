@@ -2,8 +2,8 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { Platform, View, useColorScheme } from 'react-native';
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { GestureRoot } from '@/components/gesture-root';
 import { Colors } from '@/constants/theme';
 import { getDb } from '@/db';
 import { DialogHost } from '@/lib/dialog';
@@ -11,6 +11,7 @@ import { countNodes } from '@/db/nodes';
 import { maybeLoadDemoFromUrl } from '@/lib/demo';
 import { requestPersistentStorage } from '@/lib/settings';
 import { startAutoSync } from '@/lib/account';
+import { prefetchSmartFeatures } from '@/lib/prefetch';
 
 export default function RootLayout() {
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
@@ -24,6 +25,7 @@ export default function RootLayout() {
         setReady(true);
         requestPersistentStorage();
         startAutoSync();
+        prefetchSmartFeatures();
       })
       .catch((e) => {
         console.error('DB init failed', e);
@@ -47,7 +49,7 @@ export default function RootLayout() {
   if (!ready) return null;
 
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
+    <GestureRoot style={{ flex: 1 }}>
       <ThemeProvider value={theme}>
         <StatusBar style="auto" />
         <View style={{ flex: 1, backgroundColor: colors.background }}>
@@ -74,6 +76,6 @@ export default function RootLayout() {
         </View>
         <DialogHost />
       </ThemeProvider>
-    </GestureHandlerRootView>
+    </GestureRoot>
   );
 }

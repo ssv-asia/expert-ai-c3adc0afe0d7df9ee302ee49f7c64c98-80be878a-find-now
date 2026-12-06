@@ -1,7 +1,7 @@
 // Offline support: once the app has been opened, it (and any model it has used) works without a connection.
-// Strategy: pages are network-first (so a new version shows up on the next visit), everything else is
-// cache-first with a quiet refresh in the background.
-const CACHE = 'findnow-v2';
+// Strategy: the page and everything else open instantly from the saved copy while a fresh one is fetched quietly
+// for the next visit; big model files are fetched once and never again.
+const CACHE = 'findnow-v3';
 // Big, never-changing files (models, engines): once cached they are never fetched again.
 const HEAVY = /\/(models|ort|ocr|zxing)\//;
 
@@ -19,14 +19,22 @@ self.addEventListener('fetch', (e) => {
   if (url.origin !== self.location.origin) return;
 
   if (req.mode === 'navigate') {
+    // Open instantly from the saved copy, and fetch the newest one in the background for next time.
     e.respondWith(
-      fetch(req)
-        .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put('/index.html', copy));
-          return res;
-        })
-        .catch(() => caches.match('/index.html').then((r) => r || Response.error())),
+      caches.open(CACHE).then(async (cache) => {
+        const hit = await cache.match('/index.html');
+        const refresh = fetch(req)
+          .then((res) => {
+            if (res.ok) cache.put('/index.html', res.clone());
+            return res;
+          })
+          .catch(() => null);
+        if (hit) {
+          e.waitUntil(refresh);
+          return hit;
+        }
+        return (await refresh) || Response.error();
+      }),
     );
     return;
   }
