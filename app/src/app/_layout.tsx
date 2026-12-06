@@ -7,6 +7,7 @@ import { GestureRoot } from '@/components/gesture-root';
 import { Colors } from '@/constants/theme';
 import { getDb } from '@/db';
 import { DialogHost } from '@/lib/dialog';
+import { ToastHost } from '@/lib/toast';
 import { countNodes } from '@/db/nodes';
 import { maybeLoadDemoFromUrl } from '@/lib/demo';
 import { requestPersistentStorage } from '@/lib/settings';
@@ -75,6 +76,7 @@ export default function RootLayout() {
         </View>
         </View>
         <DialogHost />
+        <ToastHost />
       </ThemeProvider>
     </GestureRoot>
   );

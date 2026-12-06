@@ -149,7 +149,7 @@ export default function SettingsScreen() {
             <Row
               icon="sparkles"
               title="Names and cut-outs"
-              subtitle="Free, no account or key. Reads the photo and any printed text right here in your browser, and nothing is uploaded. Downloads about 25 MB the first time (a few more if it needs to recognise something unusual)."
+              subtitle="Names items from the photo, privately on this device. Nothing is uploaded. About 25 MB the first time."
               right={
                 <Switch
                   trackColor={{ true: theme.accent, false: theme.backgroundSelected }}
@@ -165,7 +165,7 @@ export default function SettingsScreen() {
             <Row
               icon="scissors"
               title="Cut out new photos automatically"
-              subtitle="Removes the background behind each new item. Always optional: open any item to cut out, touch up or go back to the original photo."
+              subtitle="Removes the background of each new photo. You can always touch up or undo it later."
               right={
                 <Switch
                   trackColor={{ true: theme.accent, false: theme.backgroundSelected }}
@@ -181,7 +181,7 @@ export default function SettingsScreen() {
             <Row
               icon="scissors"
               title="Sharper cut-outs"
-              subtitle="Cleaner edges around thin parts like handles and spokes. Downloads about 48 MB once and needs a recent phone. Turns itself off if your device runs out of memory."
+              subtitle="Cleaner edges on thin parts. About 48 MB once, needs a recent phone. Turns itself off if memory runs out."
               right={
                 <Switch
                   trackColor={{ true: theme.accent, false: theme.backgroundSelected }}
@@ -335,7 +335,7 @@ export default function SettingsScreen() {
             <Row
               icon="sparkles"
               title="Load the demo library"
-              subtitle="See the app the way a long-time user does: areas, boxes, items, history and people. Replaces what is here, so back up first."
+              subtitle="See the app filled in, like a long-time user's. Replaces what is here, so back up first."
               onPress={() =>
                 dialog('Replace your library with the demo?', 'Everything currently in Find Now on this device will be removed.', [
                   { text: 'Cancel', style: 'cancel' },

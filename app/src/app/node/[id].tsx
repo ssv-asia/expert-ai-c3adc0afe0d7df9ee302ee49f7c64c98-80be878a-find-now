@@ -11,7 +11,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Button, Chip, EmptyState, KindIcon, PressableScale, SectionHeader, SortButton, type SortMode } from '@/components/ui';
 import { useQuery } from '@/db';
 import { displayValue, getFieldValues, listFieldsForNode } from '@/db/fields';
-import { deleteNode, getChildTagCounts, getNode, getPath, getTags, listChildren, updateNode } from '@/db/nodes';
+import { deleteNode, getChildTagCounts, getNode, getPath, getTags, listChildren, restoreNodes, updateNode } from '@/db/nodes';
 import { KIND_LABEL } from '@/db/types';
 import { Fonts } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -19,6 +19,7 @@ import { showAddMenu } from '@/lib/add-menu';
 import { shareInventoryCsv, shareInventoryJson } from '@/lib/exchange';
 import { usePhotoUri } from '@/lib/photos';
 import { dialog } from '@/lib/dialog';
+import { toast } from '@/lib/toast';
 import { makeCutoutNow, removeCutout } from '@/lib/cutout-job';
 import { localMlSupported } from '@/lib/ml';
 import { timeAgo } from '@/lib/time';
@@ -26,7 +27,7 @@ import { timeAgo } from '@/lib/time';
 function Action({ icon, label, onPress, danger }: { icon: SFSymbol; label: string; onPress: () => void; danger?: boolean }) {
   const theme = useTheme();
   return (
-    <PressableScale onPress={onPress} style={{ alignItems: 'center', gap: 6, width: 60 }} accessibilityLabel={label}>
+    <PressableScale onPress={onPress} style={{ alignItems: 'center', gap: 6, width: '25%', paddingVertical: 6 }} accessibilityLabel={label}>
       <View
         style={{
           width: 48,
@@ -64,21 +65,21 @@ export default function NodeDetail() {
   const confirmDelete = useCallback(() => {
     if (!node) return;
     const n = allChildren?.length ?? 0;
-    dialog(
-      `Delete “${node.name || 'Untitled'}”?`,
-      n > 0 ? `This also deletes everything inside it (${n} directly inside).` : 'This cannot be undone.',
-      [
+    const name = node.name || 'Untitled';
+    const doDelete = async () => {
+      const ids = await deleteNode(node.id);
+      router.back();
+      toast(`Deleted “${name}”`, { label: 'Undo', onPress: () => restoreNodes(ids) });
+    };
+    // Something with things inside it asks first; a single item is removed at once and can be brought back.
+    if (n > 0) {
+      dialog(`Delete “${name}”?`, `This also deletes everything inside it (${n} directly inside). You can undo this right after.`, [
         { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: async () => {
-            await deleteNode(node.id);
-            router.back();
-          },
-        },
-      ],
-    );
+        { text: 'Delete', style: 'destructive', onPress: doDelete },
+      ]);
+    } else {
+      doDelete();
+    }
   }, [node, allChildren]);
 
   const shareMenu = useCallback(() => {
@@ -183,7 +184,7 @@ export default function NodeDetail() {
           {node.notes ? <ThemedText themeColor="textSecondary">{node.notes}</ThemedText> : null}
         </View>
 
-        <View style={{ flexDirection: 'row', justifyContent: 'space-around', paddingHorizontal: 8, paddingBottom: 8 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 8, paddingBottom: 8 }}>
           {localMlSupported && node.photo_uri ? (
             node.cutout_uri ? (
               <>

@@ -251,6 +251,7 @@ export default function CaptureScreen() {
                 returnKeyType="done"
                 style={{
                   flex: 1,
+                  minWidth: 0,
                   fontSize: 24,
                   fontWeight: '700',
                   color: theme.text,
@@ -274,7 +275,10 @@ export default function CaptureScreen() {
               ))}
             </View>
 
-            {kindNote ? <ThemedText themeColor="textSecondary" type="small">{kindNote}. Tap another type to change it.</ThemedText> : null}
+            <ThemedText themeColor="textSecondary" type="small">
+              {kindNote ? `${kindNote}. ` : ''}
+              {kind === 'room' ? 'A place, like a room or a garage.' : kind === 'furniture' ? 'Shelves, cabinets and other places that hold boxes and things.' : kind === 'container' ? 'A box, bag or bin that holds things.' : 'The thing itself. Tap another type if this is a place or a box.'}
+            </ThemedText>
 
             {objects.length >= 2 ? (
               <View style={{ gap: 8, padding: 14, borderRadius: 16, backgroundColor: theme.backgroundElement }}>
