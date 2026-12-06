@@ -17,7 +17,7 @@ const ok = (c, m) => { console.log(c ? 'PASS' : 'FAIL', m); if (!c) process.exit
   await page.mouse.click(200, 60); await page.waitForTimeout(500); // close the sheet without choosing
   ok(/Home Office/.test(await body()) && /Kitchen/.test(await body()), 'home shows the areas');
 
-  const search = page.getByPlaceholder('Search your inventory');
+  const search = page.getByPlaceholder('Search', { exact: true });
   const t0 = Date.now();
   await search.fill('dji');
   await page.getByText('Camera Gear').first().waitFor({ timeout: 3000 });

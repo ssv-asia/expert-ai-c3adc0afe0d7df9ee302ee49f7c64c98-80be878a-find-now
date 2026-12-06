@@ -6,7 +6,7 @@ export type Dict = Record<string, string>;
 
 export const EN: Dict = {
   'tabs.places': 'Places', 'tabs.scan': 'Scan', 'tabs.settings': 'Settings',
-  'home.search': 'Search your inventory',
+  'home.search': 'Search',
   'home.emptyTitle': 'Take a photo to begin',
   'home.emptyBody': 'Photograph a room, a box or a thing. Boxy names it, cuts it out and files it. Search finds it later.',
   'home.addFirst': 'Add first photo', 'home.demo': 'See it with a demo library',
