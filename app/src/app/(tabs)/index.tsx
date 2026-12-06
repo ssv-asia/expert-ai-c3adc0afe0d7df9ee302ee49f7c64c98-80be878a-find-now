@@ -14,6 +14,8 @@ import { useTheme } from '@/hooks/use-theme';
 import { showAddMenu } from '@/lib/add-menu';
 import { demoSupported, loadDemo } from '@/lib/demo';
 import { dialog } from '@/lib/dialog';
+import { markOnboardingSeen, onboardingSeen, useT } from '@/lib/i18n';
+import { router } from 'expo-router';
 import {
   HOME_SORT_LABEL,
   VIEW_LABEL,
@@ -34,7 +36,19 @@ const VIEWS: ViewFilter[] = ['areas', 'storage', 'items', 'all'];
 export default function HomeScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const t = useT();
   const { inv, ready } = useInventory();
+  // First visit on an empty library: show the welcome guide once. Existing users and automated browsers skip it.
+  const onboardChecked = React.useRef(false);
+  React.useEffect(() => {
+    if (!ready || onboardChecked.current) return;
+    onboardChecked.current = true;
+    if (onboardingSeen()) return;
+    const force = typeof location !== 'undefined' && /[?&]onboarding=1/.test(location.search);
+    const automated = typeof navigator !== 'undefined' && (navigator as any).webdriver === true;
+    if (inv.list.length > 0 || (automated && !force)) { markOnboardingSeen(); return; }
+    router.push('/onboarding');
+  }, [ready, inv.list.length]);
   const [query, setQuery] = useState('');
   const [chosenView, setView] = useState<ViewFilter | null>(null);
   const [sort, setSort] = useState<HomeSort>('added');
@@ -104,7 +118,7 @@ export default function HomeScreen() {
           <TextInput
             value={query}
             onChangeText={setQuery}
-            placeholder="Search places, boxes, items"
+            placeholder={t('home.search')}
             placeholderTextColor={theme.textSecondary}
             autoCapitalize="none"
             autoCorrect={false}
@@ -133,11 +147,11 @@ export default function HomeScreen() {
         {!ready ? null : inv.list.length === 0 ? (
           <EmptyState
             symbol="camera"
-            title="Take a photo to begin"
-            body="Photograph a room, a box or a thing. Find Now names it, cuts it out and files it. Search finds it later.">
+            title={t('home.emptyTitle')}
+            body={t('home.emptyBody')}>
             <View style={{ gap: 12, alignSelf: 'stretch' }}>
-              <Button title="Add first photo" icon="camera" onPress={() => showAddMenu(null, null)} />
-              {demoSupported ? <Button title="See it with a demo library" kind="secondary" onPress={() => loadDemo().catch((e) => dialog('Demo failed', String(e?.message ?? e)))} /> : null}
+              <Button title={t('home.addFirst')} icon="camera" onPress={() => showAddMenu(null, null)} />
+              {demoSupported ? <Button title={t('home.demo')} kind="secondary" onPress={() => loadDemo().catch((e) => dialog('Demo failed', String(e?.message ?? e)))} /> : null}
             </View>
           </EmptyState>
         ) : searching ? (

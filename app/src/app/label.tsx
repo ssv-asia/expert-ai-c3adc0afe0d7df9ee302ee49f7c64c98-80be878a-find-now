@@ -1,6 +1,7 @@
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import React, { useMemo, useState } from 'react';
-import { ScrollView, Switch, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
+import { Switch } from '@/components/switch';
 import { SvgXml } from 'react-native-svg';
 
 import { SymbolView } from '@/components/icon';

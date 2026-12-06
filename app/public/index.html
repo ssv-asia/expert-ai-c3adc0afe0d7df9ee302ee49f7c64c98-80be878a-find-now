@@ -40,6 +40,8 @@
       #boot { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: #fff; color: #111; font-family: 'Instrument Serif', Georgia, serif; }
       #boot b { font-weight: 400; font-style: italic; font-size: 44px; letter-spacing: -0.5px; }
       #boot i { width: 120px; height: 3px; border-radius: 3px; background: linear-gradient(90deg, #00000014 0%, #00000055 50%, #00000014 100%); background-size: 200% 100%; animation: boot-slide 1.1s linear infinite; }
+      @keyframes fn-fade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+      @media (prefers-reduced-motion: reduce) { * { animation-duration: 1ms !important; } }
       @keyframes boot-slide { from { background-position: 200% 0; } to { background-position: -200% 0; } }
       @media (prefers-color-scheme: dark) { #boot { background: #000; color: #fff; } #boot i { background: linear-gradient(90deg, #ffffff14 0%, #ffffff66 50%, #ffffff14 100%); background-size: 200% 100%; } }
     </style>

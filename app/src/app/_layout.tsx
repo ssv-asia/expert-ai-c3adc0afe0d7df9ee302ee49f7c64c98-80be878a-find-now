@@ -70,6 +70,7 @@ export default function RootLayout() {
           <Stack.Screen name="fields" options={{ presentation: 'modal', title: 'Fields' }} />
           <Stack.Screen name="move" options={{ presentation: 'modal', title: 'Move to…' }} />
           <Stack.Screen name="account" options={{ presentation: 'modal', title: 'Account' }} />
+          <Stack.Screen name="onboarding" options={{ headerShown: false, presentation: 'fullScreenModal', animation: 'fade' }} />
           <Stack.Screen name="cutout" options={{ presentation: 'modal', title: 'Edit cut-out' }} />
           <Stack.Screen name="label" options={{ presentation: 'modal', title: 'QR Label' }} />
         </Stack>

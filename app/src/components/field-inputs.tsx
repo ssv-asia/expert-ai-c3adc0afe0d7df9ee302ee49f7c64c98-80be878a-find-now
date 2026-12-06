@@ -1,5 +1,6 @@
 import React from 'react';
-import { Switch, TextInput, View } from 'react-native';
+import { TextInput, View } from 'react-native';
+import { Switch } from '@/components/switch';
 
 import { ThemedText } from '@/components/themed-text';
 import { FIELD_TYPE_LABEL, type FieldDef } from '@/db/fields';
