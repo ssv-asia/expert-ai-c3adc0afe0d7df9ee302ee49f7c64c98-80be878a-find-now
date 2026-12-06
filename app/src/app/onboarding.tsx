@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -30,8 +30,29 @@ export default function Onboarding() {
     try { await loadDemo(); } catch (e: any) { dialog('Demo failed', String(e?.message ?? e)); }
   };
   const n = i + 1;
+  // Swipe and arrow keys move between steps (the buttons always work too).
+  const go = (d: number) => setI((k) => Math.max(0, Math.min(LAST, k + d)));
+  const touchX = useRef<number | null>(null);
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const onKey = (e: KeyboardEvent) => {
+      const rtl = document.documentElement.dir === 'rtl';
+      if (e.key === 'ArrowRight') setI((k) => Math.max(0, Math.min(LAST, k + (rtl ? -1 : 1))));
+      else if (e.key === 'ArrowLeft') setI((k) => Math.max(0, Math.min(LAST, k + (rtl ? 1 : -1))));
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   return (
-    <View style={{ flex: 1, backgroundColor: theme.background, paddingTop: insets.top + 12, paddingBottom: insets.bottom + 20, paddingHorizontal: 24 }}>
+    <View
+      onTouchStart={(e) => { touchX.current = e.nativeEvent.pageX; }}
+      onTouchEnd={(e) => {
+        if (touchX.current === null) return;
+        const dx = e.nativeEvent.pageX - touchX.current;
+        touchX.current = null;
+        if (Math.abs(dx) > 60) go((dx < 0 ? 1 : -1) * (Platform.OS === 'web' && document.documentElement.dir === 'rtl' ? -1 : 1));
+      }}
+      style={{ flex: 1, backgroundColor: theme.background, paddingTop: insets.top + 12, paddingBottom: insets.bottom + 20, paddingHorizontal: 24 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'flex-end', minHeight: 40 }}>
         {i < LAST ? (
           <PressableScale onPress={finish} accessibilityRole="button" accessibilityLabel={t('ob.skip')} hitSlop={12} style={{ paddingHorizontal: 12, paddingVertical: 8 }}>

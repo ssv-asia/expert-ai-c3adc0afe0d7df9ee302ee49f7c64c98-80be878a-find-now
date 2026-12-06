@@ -24,6 +24,11 @@ const ok = (c, m) => { console.log(c ? 'PASS' : 'FAIL', m); if (!c) process.exit
   await page.getByText('Next', { exact: true }).click();
   await page.getByText('One photo is all it takes').waitFor();
   if (shot) await page.screenshot({ path: shot + '/ob2.png' });
+  await page.keyboard.press('ArrowRight');
+  await page.getByText('Find anything in a second').waitFor();
+  await page.keyboard.press('ArrowLeft');
+  await page.getByText('One photo is all it takes').waitFor();
+  ok(true, 'arrow keys move between steps');
   await page.getByText('Skip', { exact: true }).click();
   await page.getByText('Take a photo to begin').waitFor({ timeout: 10000 });
   ok(true, 'Skip lands on the app');
