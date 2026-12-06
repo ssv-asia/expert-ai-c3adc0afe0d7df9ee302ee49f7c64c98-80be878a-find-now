@@ -1,5 +1,6 @@
 // Search Filters sheet: filter by tag, by status (lent), clear them again.
 const { chromium } = require('playwright');
+const { setType } = require('./fold.cjs');
 const url = process.env.APP_URL || 'http://localhost:4173';
 let failed = 0;
 const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) failed++; };
@@ -11,8 +12,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) failed+
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(url + '/?demo=1');
   await page.getByText('Garage', { exact: true }).first().waitFor({ timeout: 30000 });
-  await page.getByText('All 48').click();
-  await page.waitForTimeout(400);
+  await setType(page, 'All');
   await page.getByLabel('Filters', { exact: true }).click();
   await page.getByText('Search Filters').waitFor();
   ok(await page.getByText('Tag filter').isVisible() && await page.getByText('Colour filter').isVisible() && await page.getByText('Type filter').isVisible(), 'the sheet lists the filters');

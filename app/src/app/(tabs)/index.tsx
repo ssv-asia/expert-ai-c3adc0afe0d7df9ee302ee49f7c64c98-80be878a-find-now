@@ -153,13 +153,10 @@ export default function HomeScreen() {
         )}
         {wide ? <ThemedText style={styles.titleSmall} accessibilityRole="header">{t('tabs.places')}</ThemedText> : <ThemedText style={styles.title} accessibilityRole="header">Boxy</ThemedText>}
         {bottomSearch ? null : searchRow}
-        {inv.list.length > 0 ? (
+        {filters.view || filters.status || filters.tag || filters.color ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 16 }} keyboardShouldPersistTaps="handled">
-            {VIEWS.map((v) => (
-              <Chip key={v} label={`${t(VIEW_KEY[v])} ${counts[v]}`} selected={view === v} onPress={() => setView(chosenView === v && v !== 'all' ? null : v)} />
-            ))}
-            {expiringCount > 0 ? <Chip label={`Expiring ${expiringCount}`} selected={expiringOnly} onPress={() => setExpiringOnly((x) => !x)} /> : null}
-            {filters.status === 'lent' ? <Chip label={t('filter.lent')} selected onRemove={() => setFilters((c) => ({ ...c, status: null }))} /> : null}
+            {filters.view ? <Chip label={t(VIEW_KEY[filters.view])} selected onRemove={() => setView(null)} /> : null}
+            {filters.status ? <Chip label={t('filter.' + filters.status)} selected onRemove={() => setFilters((c) => ({ ...c, status: null }))} /> : null}
             {filters.tag ? <Chip label={`#${filters.tag}`} selected onRemove={() => setFilters((c) => ({ ...c, tag: null }))} /> : null}
             {filters.color ? <Chip label={t('color.' + filters.color)} selected onRemove={() => setFilters((c) => ({ ...c, color: null }))} /> : null}
           </ScrollView>

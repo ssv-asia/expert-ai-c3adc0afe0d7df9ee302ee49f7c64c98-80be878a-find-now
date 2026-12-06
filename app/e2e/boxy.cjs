@@ -1,5 +1,6 @@
 // Boxy features: view modes, colour + code name, lending shown on the main screen, QR deep link, desktop sidebar.
 const { chromium } = require('playwright');
+const { setType } = require('./fold.cjs');
 const { openFold } = require('./fold.cjs');
 const fs = require('fs'), os = require('os'), path = require('path');
 const url = 'http://localhost:4173/';
@@ -34,8 +35,7 @@ fs.writeFileSync(seedPath, JSON.stringify({ format: 'findnow-inventory', version
   ok(/1 box · 1 item/.test(await page.locator('body').innerText()), 'rows show what is inside (1 box · 1 item)');
 
   // colour and code name on the box
-  await page.getByLabel('Storage', { exact: false }).first().click().catch(() => {});
-  await page.getByText(/^Storage/).first().click();
+  await setType(page, 'Storage');
   await page.getByText('Tool Box').first().click();
   await page.getByLabel('Edit', { exact: true }).last().click();
   await page.waitForTimeout(800); await page.getByLabel('Red', { exact: true }).last().click({ force: true });
@@ -49,7 +49,7 @@ fs.writeFileSync(seedPath, JSON.stringify({ format: 'findnow-inventory', version
   // lend the drill
   await page.goto(url);
   await page.getByText('Garage').first().waitFor({ timeout: 30000 });
-  await page.getByText(/^Items/).first().click();
+  await setType(page, 'Items');
   await page.getByText('Drill').first().click();
   await page.getByText('Lent out…', { exact: true }).click();
   await page.getByLabel('Who has it?').fill('Neighbour');
@@ -64,7 +64,7 @@ fs.writeFileSync(seedPath, JSON.stringify({ format: 'findnow-inventory', version
   ok(!(await page.getByText(/Lent out · 1/).count()), 'Got it back clears it from the main screen');
 
   // QR deep link: /n/<id> opens the box; unknown ids explain themselves
-  await page.getByText(/^Storage/).first().click();
+  await setType(page, 'Storage');
   await page.getByText('Tool Box').first().click();
   await page.waitForTimeout(600);
   const id = (/\/node\/([^/?#]+)/.exec(page.url()) || [])[1];
