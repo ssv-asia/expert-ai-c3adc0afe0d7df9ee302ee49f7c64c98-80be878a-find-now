@@ -8,6 +8,7 @@ import { TabScreen } from '@/components/screen';
 import { PressableScale, SectionHeader } from '@/components/ui';
 import { ThemedText } from '@/components/themed-text';
 import { Radius } from '@/constants/theme';
+import { RadioRow } from '@/components/sheet';
 import { addPerson, describeEvent, getMeId, listPeople, recentActivity, removePerson, setMeId } from '@/db/activity';
 import { openNode } from '@/components/node-views';
 import { timeAgo } from '@/lib/time';
@@ -77,7 +78,7 @@ function Row({
 function Group({ children }: { children: React.ReactNode }) {
   const theme = useTheme();
   return (
-    <View style={{ marginHorizontal: 16, borderRadius: Radius.md, backgroundColor: theme.backgroundElement, overflow: 'hidden' }}>
+    <View style={{ marginHorizontal: 16, borderRadius: 20, backgroundColor: theme.backgroundElement, overflow: 'hidden' }}>
       {children}
     </View>
   );
@@ -128,6 +129,32 @@ export default function SettingsScreen() {
 
   return (
     <TabScreen title={t('tabs.settings')}>
+      <PressableScale onPress={() => router.push('/account')} accessibilityLabel={t('set.account')} style={{ marginHorizontal: 16, marginBottom: 6, flexDirection: 'row', alignItems: 'center', gap: 16, padding: 16, borderRadius: 20, backgroundColor: theme.backgroundElement }}>
+        <View style={{ width: 56, height: 56, borderRadius: 12, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
+          {!acct.user ? <SymbolView name="person.crop.circle" size={32} tintColor="#131215" /> : <Text style={{ color: '#131215', fontWeight: '800', fontSize: 20 }}>{(acct.user?.name || acct.user?.email || '·').trim().split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || '·'}</Text>}
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={{ color: theme.text, fontSize: 19, fontWeight: '700' }} numberOfLines={1}>{acct.user ? acct.user.name : t('set.signIn')}</Text>
+          <ThemedText themeColor="textSecondary" numberOfLines={2} style={{ fontSize: 15 }}>{acct.user ? (acct.user.demo ? 'Read-only demo library' : acct.user.email) : t('set.signInSub')}</ThemedText>
+        </View>
+        <SymbolView name="chevron.right" size={14} tintColor={theme.textSecondary} />
+      </PressableScale>
+      <SectionHeader title={t('set.appearance')} />
+      <Group>
+        {(['dark', 'light', 'system'] as const).map((a, i) => (
+          <View key={a} style={{ paddingHorizontal: 14, borderTopWidth: i ? 1 : 0, borderTopColor: theme.border }}>
+            <RadioRow label={t('set.appearance.' + a)} selected={prefs.appearance === a} onPress={() => setPref('appearance', a)} />
+          </View>
+        ))}
+      </Group>
+      <SectionHeader title={t('set.searchPos')} />
+      <Group>
+        {(['bottom', 'top'] as const).map((a, i) => (
+          <View key={a} style={{ paddingHorizontal: 14, borderTopWidth: i ? 1 : 0, borderTopColor: theme.border }}>
+            <RadioRow label={t('set.searchPos.' + a)} hint={a === 'bottom' ? t('set.searchPos.bottomHint') : undefined} selected={prefs.searchPos === a} onPress={() => setPref('searchPos', a)} />
+          </View>
+        ))}
+      </Group>
       <SectionHeader title={t('set.guide')} />
       <Group>
         <Row icon="questionmark.circle" title={t('set.tutorial')} subtitle={t('set.tutorialSub')} onPress={() => router.push('/onboarding')} />

@@ -3,6 +3,9 @@ import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { SymbolView, type SFSymbol } from '@/components/icon';
 import React, { useCallback, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { boxColor } from '@/constants/box-colors';
+import { Card } from '@/components/sheet';
 
 import { FloatingBar } from '@/components/floating-bar';
 import { NodeGrid, openNode } from '@/components/node-views';
@@ -29,6 +32,22 @@ import { toast } from '@/lib/toast';
 import { makeCutoutNow, removeCutout } from '@/lib/cutout-job';
 import { localMlSupported } from '@/lib/ml';
 import { timeAgo, useNow } from '@/lib/time';
+
+/** A card with a coloured square icon and a title, like an attribute in the apps people already know. */
+function AttrCard({ kind, title, children }: { kind: 'text' | 'number'; title: string; children: React.ReactNode }) {
+  const theme = useTheme();
+  return (
+    <Card style={{ padding: 16, gap: 12 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+        <View style={{ width: 40, height: 40, borderRadius: 6, backgroundColor: kind === 'number' ? '#3478F6' : '#00B400', alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ color: '#fff', fontWeight: '800', fontSize: kind === 'number' ? 15 : 17 }}>{kind === 'number' ? '123' : 'Tт'}</Text>
+        </View>
+        <Text style={{ color: theme.text, fontSize: 17, fontWeight: '600', flex: 1 }} numberOfLines={1}>{title}</Text>
+      </View>
+      {children}
+    </Card>
+  );
+}
 
 function Action({ icon, label, onPress, danger }: { icon: SFSymbol; label: string; onPress: () => void; danger?: boolean }) {
   const theme = useTheme();
@@ -69,6 +88,7 @@ export default function NodeDetail() {
   const { data: fieldValues } = useQuery(() => getFieldValues(id), [id]);
   const sortExtra = (defs ?? []).map((d) => ({ key: `field:${d.id}:${d.type === 'number' ? 'n' : 't'}`, label: `By ${d.name}` }));
   const { data: tags } = useQuery(() => getTags(id), [id]);
+  const insets = useSafeAreaInsets();
   const cut = usePhotoUri(node?.cutout_uri);
   const photo = usePhotoUri(node?.photo_uri);
 
@@ -114,84 +134,90 @@ export default function NodeDetail() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.background }}>
-      <Stack.Screen
-        options={{
-          title: node.code ?? '',
-          headerShadowVisible: false,
-        }}
-      />
+      <Stack.Screen options={{ headerShown: false }} />
       <ScrollView
         style={{ flex: 1, backgroundColor: theme.background }}
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{ paddingBottom: 120 }}>
+        contentContainerStyle={{ paddingBottom: 200 }}>
         {cut || photo ? (
-          <View style={{ height: 240, marginHorizontal: 16, marginTop: 4, borderRadius: 22, overflow: 'hidden', backgroundColor: theme.backgroundElement }}>
+          <View style={{ height: 280, backgroundColor: theme.backgroundElement }}>
             <Image source={{ uri: (cut ?? photo)! }} style={{ flex: 1 }} contentFit={cut ? 'contain' : 'cover'} transition={150} />
           </View>
         ) : null}
+        <View style={{ position: cut || photo ? 'absolute' : 'relative', top: 0, left: 0, right: 0, paddingTop: insets.top + 8, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 56 + insets.top }}>
+          <PressableScale onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} accessibilityLabel="Back" style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: cut || photo ? '#00000066' : 'transparent' }}>
+            <SymbolView name="chevron.left" size={24} tintColor={cut || photo ? '#fff' : theme.text} />
+          </PressableScale>
+          <PressableScale onPress={() => router.push({ pathname: '/edit', params: { id: node.id } })} accessibilityLabel={t('node.edit')} style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: cut || photo ? '#00000066' : 'transparent' }}>
+            <SymbolView name="pencil" size={22} tintColor={cut || photo ? '#fff' : theme.text} />
+          </PressableScale>
+        </View>
 
-        <View style={{ padding: 16, gap: 10 }}>
+        <View style={{ padding: 16, gap: 12 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            {boxColor(node.color) ? <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: boxColor(node.color)! }} /> : null}
+            <ThemedText style={{ flexShrink: 1, fontFamily: Fonts.serif, fontSize: 40, lineHeight: 46, fontWeight: '700', letterSpacing: -0.3 }}>
+              {node.name || 'Untitled'}
+            </ThemedText>
+          </View>
+          {node.code ? (
+            <ThemedText themeColor="textSecondary" style={{ fontSize: 14, fontWeight: '800', letterSpacing: 1.4 }}>{node.code}</ThemedText>
+          ) : null}
+
+          {node.kind === 'item' ? (
+            <AttrCard kind="number" title={t('attr.amount')}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 28, paddingVertical: 4 }}>
+                <PressableScale
+                  onPress={() => updateNode(node.id, { qty: Math.max(0, node.qty - 1) })}
+                  style={{ width: 90, height: 90, borderRadius: 14, backgroundColor: theme.background, alignItems: 'center', justifyContent: 'center' }}
+                  accessibilityLabel="Decrease quantity">
+                  <SymbolView name="minus" size={30} tintColor={theme.text} />
+                </PressableScale>
+                <ThemedText style={{ fontSize: 48, lineHeight: 56, fontWeight: '800', minWidth: 56, textAlign: 'center' }}>{node.qty}</ThemedText>
+                <PressableScale
+                  onPress={() => updateNode(node.id, { qty: node.qty + 1 })}
+                  style={{ width: 90, height: 90, borderRadius: 14, backgroundColor: theme.background, alignItems: 'center', justifyContent: 'center' }}
+                  accessibilityLabel="Increase quantity">
+                  <SymbolView name="plus" size={30} tintColor={theme.text} />
+                </PressableScale>
+              </View>
+            </AttrCard>
+          ) : null}
+
+          {node.kind === 'item' || node.notes ? (
+            <AttrCard kind="text" title={t('attr.description')}>
+              <ThemedText themeColor="textSecondary" style={{ fontSize: 17, lineHeight: 25, fontStyle: node.notes ? 'normal' : 'italic', minHeight: node.notes ? undefined : 40 }}>{node.notes || t('attr.none')}</ThemedText>
+            </AttrCard>
+          ) : null}
+
+          {(defs ?? []).filter((d) => fieldValues?.[d.id] !== undefined).map((d) => (
+            <AttrCard key={d.id} kind={d.type === 'number' ? 'number' : 'text'} title={d.name}>
+              <ThemedText style={{ fontSize: 17, lineHeight: 25, fontWeight: '600' }}>{displayValue(d.type, fieldValues![d.id])}</ThemedText>
+            </AttrCard>
+          ))}
+
+          {tags && tags.length > 0 ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {tags.map((g) => (
+                <Chip key={g} dashed label={g} onPress={() => router.push('/search')} />
+              ))}
+            </View>
+          ) : null}
+
           {ancestors.length > 0 ? (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, alignItems: 'center' }}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, alignItems: 'center', paddingVertical: 10 }}>
+              <Text style={{ color: theme.textSecondary, fontSize: 15 }}>{t('node.located')}</Text>
               {ancestors.map((a, i) => (
                 <React.Fragment key={a.id}>
                   {i > 0 ? <SymbolView name="chevron.right" size={10} tintColor={theme.textSecondary} /> : null}
-                  <PressableScale onPress={() => openNode(a.id)} scaleTo={0.95}>
-                    <Text style={{ color: theme.textSecondary, fontSize: 14, fontWeight: '500' }}>{a.name || 'Untitled'}</Text>
+                  <PressableScale onPress={() => openNode(a.id)} scaleTo={0.95} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    {boxColor(a.color) ? <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: boxColor(a.color)! }} /> : null}
+                    <Text style={{ color: theme.text, fontSize: 15, fontWeight: '600' }}>{a.name || 'Untitled'}</Text>
                   </PressableScale>
                 </React.Fragment>
               ))}
             </ScrollView>
           ) : null}
-
-          {node.code ? (
-            <ThemedText themeColor="textSecondary" style={{ fontSize: 14, fontWeight: '700', letterSpacing: 1.4 }}>{node.code}</ThemedText>
-          ) : null}
-          <ThemedText style={{ fontFamily: Fonts.serif, fontSize: node.code ? 34 : 42, lineHeight: node.code ? 38 : 46, fontWeight: '400', letterSpacing: -0.3 }}>
-            {node.name || 'Untitled'}
-          </ThemedText>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <KindIcon kind={node.kind} size={16} />
-            <ThemedText themeColor="textSecondary" type="small">
-              {KIND_LABEL[node.kind]} · edited {timeAgo(node.updated_at)}
-            </ThemedText>
-          </View>
-
-          {node.kind === 'item' ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 4 }}>
-              <ThemedText type="smallBold" themeColor="textSecondary">QUANTITY</ThemedText>
-              <PressableScale
-                onPress={() => updateNode(node.id, { qty: Math.max(1, node.qty - 1) })}
-                style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: theme.backgroundSelected, alignItems: 'center', justifyContent: 'center' }}
-                accessibilityLabel="Decrease quantity">
-                <SymbolView name="minus" size={16} tintColor={theme.text} />
-              </PressableScale>
-              <ThemedText style={{ fontSize: 20, fontWeight: '700', minWidth: 28, textAlign: 'center' }}>{node.qty}</ThemedText>
-              <PressableScale
-                onPress={() => updateNode(node.id, { qty: node.qty + 1 })}
-                style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: theme.backgroundSelected, alignItems: 'center', justifyContent: 'center' }}
-                accessibilityLabel="Increase quantity">
-                <SymbolView name="plus" size={16} tintColor={theme.text} />
-              </PressableScale>
-            </View>
-          ) : null}
-
-          {tags && tags.length > 0 ? (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
-              {tags.map((t) => (
-                <Chip key={t} dashed label={t} onPress={() => router.push('/search')} />
-              ))}
-            </View>
-          ) : null}
-
-          {(defs ?? []).filter((d) => fieldValues?.[d.id] !== undefined).map((d) => (
-            <View key={d.id} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: theme.border }}>
-              <ThemedText themeColor="textSecondary">{d.name}</ThemedText>
-              <ThemedText style={{ fontWeight: '600', flexShrink: 1, textAlign: 'right' }}>{displayValue(d.type, fieldValues![d.id])}</ThemedText>
-            </View>
-          ))}
-
-          {node.notes ? <ThemedText themeColor="textSecondary">{node.notes}</ThemedText> : null}
         </View>
 
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 8, paddingBottom: 8 }}>
@@ -220,11 +246,7 @@ export default function NodeDetail() {
               />
             )
           ) : null}
-          <Action icon="pencil" label={t('node.edit')} onPress={() => router.push({ pathname: '/edit', params: { id: node.id } })} />
           <Action icon="arrow.up.right.square" label={t('node.move')} onPress={() => router.push({ pathname: '/move', params: { id: node.id } })} />
-          <Action icon="qrcode" label={t('node.label')} onPress={() => router.push({ pathname: '/label', params: { id: node.id } })} />
-          <Action icon="square.and.arrow.up" label={t('node.share')} onPress={shareMenu} />
-          <Action icon="trash" label={t('node.delete')} danger onPress={confirmDelete} />
         </View>
 
         <TrackingSection node={node} />
@@ -258,13 +280,19 @@ export default function NodeDetail() {
           return <NodeRowList nodes={kids} inv={inv} mode={prefs.view} now={now} />;
         })()}
       </ScrollView>
+      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingBottom: insets.bottom, flexDirection: 'row', justifyContent: 'space-around', borderTopWidth: 1, borderTopColor: theme.border, backgroundColor: theme.background }}>
+        {([['trash', t('node.delete'), confirmDelete], ['printer', t('node.label'), () => router.push({ pathname: '/label', params: { id: node.id } })], ['square.and.arrow.up', t('node.share'), shareMenu], ['pencil', t('node.edit'), () => router.push({ pathname: '/edit', params: { id: node.id } })]] as const).map(([ic, label, fn]) => (
+          <PressableScale key={ic} onPress={fn} accessibilityLabel={label} style={{ height: 60, flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+            <SymbolView name={ic} size={26} tintColor={theme.text} />
+          </PressableScale>
+        ))}
+      </View>
       <FloatingBar
         parentId={node.id}
         parentKind={node.kind}
         scopeId={node.id}
         placeholder={`Search in ${node.name || 'here'}`}
-        safeBottom
-        bottom={8}
+        bottom={insets.bottom + 68}
       />
     </View>
   );

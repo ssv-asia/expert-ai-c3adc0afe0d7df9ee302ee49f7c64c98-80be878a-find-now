@@ -8,8 +8,9 @@ import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } fro
 
 import { ThemedText } from '@/components/themed-text';
 import { FieldInputs } from '@/components/field-inputs';
-import { Button, Chip, PressableScale } from '@/components/ui';
-import { BOX_COLORS, BOX_COLOR_KEYS } from '@/constants/box-colors';
+import { Button, Chip, KindIcon, PressableScale } from '@/components/ui';
+import { Card, GroupLabel } from '@/components/sheet';
+import { BOX_COLORS, BOX_COLOR_KEYS, boxColor } from '@/constants/box-colors';
 import { getDb, useQuery } from '@/db';
 import { getFieldValues, getRootId, listFieldsForNode, setFieldValues, type FieldDef } from '@/db/fields';
 import { createNode, getNode, getTags, normalizeTag, setTags as saveTags, updateNode } from '@/db/nodes';
@@ -136,13 +137,13 @@ export default function EditScreen() {
   if (!loaded) return <View style={{ flex: 1, backgroundColor: theme.background }} />;
 
   const inputStyle = {
-    fontSize: 17,
+    fontSize: 18,
     color: theme.text,
-    backgroundColor: theme.backgroundElement,
-    borderRadius: 12,
-    paddingHorizontal: 14,
+    paddingHorizontal: 4,
     minHeight: 48,
-  } as const;
+    outlineStyle: 'none',
+  } as any;
+  const shown = boxColor(color);
 
   return (
     <>
@@ -151,98 +152,81 @@ export default function EditScreen() {
           title: editing ? 'Edit' : 'New',
           headerLeft: () => (
             <PressableScale onPress={() => router.back()}>
-              <Text style={{ color: theme.accent, fontSize: 17 }}>{t('common.cancel')}</Text>
+              <Text style={{ color: theme.textSecondary, fontSize: 17 }}>{t('common.cancel')}</Text>
             </PressableScale>
           ),
           headerRight: () => (
             <PressableScale onPress={save} disabled={saving}>
-              <Text style={{ color: theme.accent, fontSize: 17, fontWeight: '700' }}>{t('common.save')}</Text>
+              <Text style={{ color: '#3478F6', fontSize: 17, fontWeight: '700' }}>{t('common.save')}</Text>
             </PressableScale>
           ),
         }}
       />
       <KeyboardAvoidingView style={{ flex: 1, backgroundColor: theme.background }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
-          <View style={{ alignItems: 'center', gap: 10 }}>
-            <View
-              style={{
-                width: 160,
-                height: 160,
-                borderRadius: 22,
-                overflow: 'hidden',
-                backgroundColor: theme.accentSoft,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}>
-              {uri ? (
-                <Image source={{ uri }} style={{ width: 160, height: 160 }} contentFit="cover" />
-              ) : (
-                <SymbolView name="camera" size={36} tintColor={theme.accent} />
-              )}
-            </View>
-            <View style={{ flexDirection: 'row', gap: 10 }}>
-              <Chip label={t('add.photo')} onPress={() => pick('camera')} />
-              <Chip label={t('edit.library')} onPress={() => pick('library')} />
-              {photo ? <Chip label={t('edit.remove')} onPress={() => setPhoto(null)} /> : null}
+        <ScrollView contentContainerStyle={{ paddingVertical: 16, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
+          <View style={{ alignItems: 'center', paddingVertical: 12 }}>
+            <View style={{ width: 150, height: 150, borderRadius: uri ? 28 : 75, overflow: 'hidden', borderWidth: 5, borderColor: theme.backgroundElement, backgroundColor: shown ?? theme.backgroundSelected, alignItems: 'center', justifyContent: 'center' }}>
+              {uri ? <Image source={{ uri }} style={{ width: 150, height: 150 }} contentFit="cover" /> : <KindIcon kind={kind} size={56} color={shown ? '#fff' : theme.textSecondary} />}
             </View>
           </View>
 
-          <View style={{ gap: 6 }}>
-            <ThemedText type="smallBold" themeColor="textSecondary">NAME</ThemedText>
-            <TextInput value={name} onChangeText={setName} placeholder={t('edit.name')} placeholderTextColor={theme.textSecondary} style={inputStyle} />
+          <GroupLabel>{t('edit.type')}</GroupLabel>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingHorizontal: 16 }}>
+            {NODE_KINDS.map((k) => (
+              <PressableScale key={k} onPress={() => setKind(k)} accessibilityRole="radio" accessibilityState={{ selected: kind === k }} accessibilityLabel={KIND_LABEL[k]}
+                style={{ width: '48%', flexGrow: 1, height: 60, borderRadius: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: theme.backgroundElement, borderWidth: 2, borderColor: kind === k ? theme.textSecondary : 'transparent' }}>
+                <KindIcon kind={k} size={22} color={theme.text} />
+                <Text style={{ color: theme.text, fontSize: 17, fontWeight: '600' }}>{KIND_LABEL[k]}</Text>
+              </PressableScale>
+            ))}
           </View>
 
-          <View style={{ gap: 8 }}>
-            <ThemedText type="smallBold" themeColor="textSecondary">TYPE</ThemedText>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              {NODE_KINDS.map((k) => (
-                <Chip key={k} label={KIND_LABEL[k]} selected={kind === k} onPress={() => setKind(k)} />
-              ))}
-            </View>
-          </View>
-
-          <View style={{ gap: 8 }}>
-            <ThemedText type="smallBold" themeColor="textSecondary">{t('color.label').toUpperCase()}</ThemedText>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+          <GroupLabel>{t('edit.identification')}</GroupLabel>
+          <Card style={{ marginHorizontal: 16, padding: 16, gap: 10 }}>
+            <TextInput value={name} onChangeText={setName} placeholder={t('edit.name')} placeholderTextColor={theme.textSecondary} accessibilityLabel={t('edit.name')} autoFocus={!editing} style={inputStyle} />
+            <View style={{ height: 1, backgroundColor: theme.border }} />
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingVertical: 6, paddingHorizontal: 2 }} accessibilityRole="radiogroup">
               <PressableScale onPress={() => setColor(null)} accessibilityLabel={t('color.none')} accessibilityRole="radio" accessibilityState={{ selected: color === null }}
-                style={{ width: 38, height: 38, borderRadius: 19, borderWidth: 2, borderColor: color === null ? theme.accent : theme.border, alignItems: 'center', justifyContent: 'center' }}>
+                style={{ width: 40, height: 40, borderRadius: 20, borderWidth: 2, borderColor: color === null ? theme.text : theme.border, alignItems: 'center', justifyContent: 'center' }}>
                 <SymbolView name="xmark" size={14} tintColor={theme.textSecondary} />
               </PressableScale>
               {BOX_COLOR_KEYS.map((k) => (
                 <PressableScale key={k} onPress={() => setColor(k)} accessibilityLabel={t('color.' + k)} accessibilityRole="radio" accessibilityState={{ selected: color === k }}
-                  style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: BOX_COLORS[k], borderWidth: 3, borderColor: color === k ? theme.text : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+                  style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: BOX_COLORS[k], borderWidth: 3, borderColor: color === k ? theme.text : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
                   {color === k ? <SymbolView name="checkmark" size={16} tintColor="#fff" /> : null}
                 </PressableScale>
               ))}
-            </View>
-          </View>
+            </ScrollView>
+          </Card>
 
           {kind !== 'item' ? (
-            <View style={{ gap: 6 }}>
-              <ThemedText type="smallBold" themeColor="textSecondary">{t('code.label').toUpperCase()}</ThemedText>
-              <TextInput value={code} onChangeText={setCode} placeholder="A05" placeholderTextColor={theme.textSecondary} autoCapitalize="characters" autoCorrect={false} maxLength={14} accessibilityLabel={t('code.label')} style={inputStyle} />
-              <ThemedText themeColor="textSecondary" type="small">{t('code.hint')}</ThemedText>
-            </View>
-          ) : null}
+            <>
+              <GroupLabel>{t('code.label')}</GroupLabel>
+              <Card style={{ marginHorizontal: 16, padding: 16, gap: 6 }}>
+                <TextInput value={code} onChangeText={setCode} placeholder="A05" placeholderTextColor={theme.textSecondary} autoCapitalize="characters" autoCorrect={false} maxLength={14} accessibilityLabel={t('code.label')} style={inputStyle} />
+                <ThemedText themeColor="textSecondary" type="small">{t('code.hint')}</ThemedText>
+              </Card>
+            </>
+          ) : (
+            <>
+              <GroupLabel>{t('attr.amount')}</GroupLabel>
+              <Card style={{ marginHorizontal: 16, padding: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 24 }}>
+                <PressableScale onPress={() => setQty((q) => Math.max(1, q - 1))} accessibilityLabel="Decrease quantity" style={{ width: 64, height: 56, borderRadius: 14, backgroundColor: theme.background, alignItems: 'center', justifyContent: 'center' }}>
+                  <SymbolView name="minus" size={24} tintColor={theme.text} />
+                </PressableScale>
+                <ThemedText style={{ fontSize: 34, lineHeight: 40, fontWeight: '800', minWidth: 48, textAlign: 'center' }}>{qty}</ThemedText>
+                <PressableScale onPress={() => setQty((q) => q + 1)} accessibilityLabel="Increase quantity" style={{ width: 64, height: 56, borderRadius: 14, backgroundColor: theme.background, alignItems: 'center', justifyContent: 'center' }}>
+                  <SymbolView name="plus" size={24} tintColor={theme.text} />
+                </PressableScale>
+              </Card>
+            </>
+          )}
 
-          {kind === 'item' ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-              <ThemedText type="smallBold" themeColor="textSecondary">QUANTITY</ThemedText>
-              <PressableScale onPress={() => setQty((q) => Math.max(1, q - 1))} style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: theme.backgroundSelected, alignItems: 'center', justifyContent: 'center' }}>
-                <SymbolView name="minus" size={16} tintColor={theme.text} />
-              </PressableScale>
-              <ThemedText style={{ fontSize: 20, fontWeight: '700', minWidth: 28, textAlign: 'center' }}>{qty}</ThemedText>
-              <PressableScale onPress={() => setQty((q) => q + 1)} style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: theme.backgroundSelected, alignItems: 'center', justifyContent: 'center' }}>
-                <SymbolView name="plus" size={16} tintColor={theme.text} />
-              </PressableScale>
-            </View>
-          ) : null}
-
-          <View style={{ gap: 8 }}>
-            <ThemedText type="smallBold" themeColor="textSecondary">TAGS</ThemedText>
+          <GroupLabel>{t('edit.tags')}</GroupLabel>
+          <Card style={{ marginHorizontal: 16, padding: 14, gap: 10 }}>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              {tags.map((t) => (
-                <Chip key={t} label={t} onRemove={() => setTags((cur) => cur.filter((x) => x !== t))} />
+              {tags.map((g) => (
+                <Chip key={g} label={g} onRemove={() => setTags((cur) => cur.filter((x) => x !== g))} />
               ))}
             </View>
             <TextInput
@@ -250,24 +234,17 @@ export default function EditScreen() {
               onChangeText={setTagDraft}
               onSubmitEditing={addTag}
               onBlur={addTag}
-              placeholder="Add a tag, then return"
+              placeholder={t('edit.tagHint')}
               placeholderTextColor={theme.textSecondary}
               autoCapitalize="none"
               returnKeyType="done"
               blurOnSubmit={false}
               style={inputStyle}
             />
-          </View>
+          </Card>
 
-          <FieldInputs defs={defs} values={values} onChange={(fid, v) => setValues((cur) => ({ ...cur, [fid]: v }))} />
-          {rootId ? (
-            <PressableScale onPress={() => router.push({ pathname: '/fields', params: { rootId } })} accessibilityLabel="Manage fields" style={{ alignSelf: 'flex-start' }}>
-              <Text style={{ color: theme.textSecondary, fontSize: 15, fontWeight: '600' }}>{defs.length ? 'Manage fields' : '+ Add custom fields (value, date, serial …)'}</Text>
-            </PressableScale>
-          ) : null}
-
-          <View style={{ gap: 6 }}>
-            <ThemedText type="smallBold" themeColor="textSecondary">NOTES</ThemedText>
+          <GroupLabel>{t('edit.notes')}</GroupLabel>
+          <Card style={{ marginHorizontal: 16, padding: 14 }}>
             <TextInput
               value={notes}
               onChangeText={setNotes}
@@ -276,9 +253,29 @@ export default function EditScreen() {
               multiline
               style={[inputStyle, { minHeight: 96, paddingTop: 12, textAlignVertical: 'top' }]}
             />
-          </View>
+          </Card>
 
-          <Button title={t('common.save')} icon="checkmark" onPress={save} disabled={saving} />
+          <GroupLabel>{t('edit.attributes')}</GroupLabel>
+          <Card style={{ marginHorizontal: 16, padding: 14, gap: 12 }}>
+            <FieldInputs defs={defs} values={values} onChange={(fid, v) => setValues((cur) => ({ ...cur, [fid]: v }))} />
+            {rootId ? (
+              <PressableScale onPress={() => router.push({ pathname: '/fields', params: { rootId } })} accessibilityLabel="Manage fields" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, height: 44 }}>
+                <SymbolView name="plus.app" size={22} tintColor={theme.text} />
+                <Text style={{ color: theme.text, fontSize: 17, fontWeight: '500' }}>{defs.length ? t('edit.manageFields') : t('edit.addAttribute')}</Text>
+              </PressableScale>
+            ) : null}
+          </Card>
+
+          <GroupLabel>{t('edit.photoOptional')}</GroupLabel>
+          <Card style={{ marginHorizontal: 16, padding: 14, flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+            <Chip label={t('add.photo')} onPress={() => pick('camera')} />
+            <Chip label={t('edit.library')} onPress={() => pick('library')} />
+            {photo ? <Chip label={t('edit.remove')} onPress={() => setPhoto(null)} /> : null}
+          </Card>
+
+          <View style={{ paddingHorizontal: 16, paddingTop: 20 }}>
+            <Button title={t('common.save')} icon="checkmark" onPress={save} disabled={saving} />
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </>

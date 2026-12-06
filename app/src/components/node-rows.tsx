@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { router } from 'expo-router';
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -13,19 +14,27 @@ import { useT } from '@/lib/i18n';
 import { useLayout } from '@/lib/layout';
 import { usePhotoUri } from '@/lib/photos';
 import { timeAgo } from '@/lib/time';
+import { dialog } from '@/lib/dialog';
+import { toast } from '@/lib/toast';
+import { deleteNode, restoreNodes } from '@/db/nodes';
 
 const LENT = '#F08A00';
 
-/** Small square picture: the cut-out if there is one, else the photo, else the kind icon. */
+/**
+ * Small picture: the cut-out if there is one, else the photo. With no picture it is a plain coloured tile
+ * (the box colour, or a soft grey) with the kind icon, so a name and a colour are enough.
+ */
 export function SmallThumb({ node, size }: { node: InvNode; size: number }) {
   const theme = useTheme();
   const cut = usePhotoUri(node.cutout_uri);
   const photo = usePhotoUri(node.photo_uri);
   const uri = cut ?? photo;
   const c = boxColor(node.color);
+  const radius = uri ? Math.max(8, size * 0.2) : node.kind === 'item' ? Math.max(8, size * 0.2) : size / 2;
   return (
-    <View style={{ width: size, height: size, borderRadius: Math.max(6, size * 0.2), overflow: 'hidden', backgroundColor: theme.backgroundElement, alignItems: 'center', justifyContent: 'center', borderWidth: c ? 2 : 0, borderColor: c ?? 'transparent' }}>
-      {uri ? <Image source={{ uri }} style={{ width: size, height: size }} contentFit={cut ? 'contain' : 'cover'} /> : <KindIcon kind={node.kind} size={Math.round(size * 0.48)} color={c ?? theme.textSecondary} />}
+    <View style={{ width: size, height: size, borderRadius: radius, overflow: 'hidden', backgroundColor: uri ? theme.backgroundSelected : (c ?? theme.backgroundSelected), alignItems: 'center', justifyContent: 'center' }}>
+      {uri ? <Image source={{ uri }} style={{ width: size, height: size }} contentFit={cut ? 'contain' : 'cover'} /> : <KindIcon kind={node.kind} size={Math.round(size * 0.5)} color={c ? '#FFFFFF' : theme.textSecondary} />}
+      {uri && c ? <View style={{ position: 'absolute', right: 3, bottom: 3, width: Math.max(8, size * 0.2), height: Math.max(8, size * 0.2), borderRadius: 99, backgroundColor: c, borderWidth: 1.5, borderColor: theme.backgroundElement }} /> : null}
     </View>
   );
 }
@@ -70,8 +79,28 @@ export function useCountsText() {
 
 type Mode = 'list' | 'detailed' | 'compact';
 
+/** The "…" menu on a row: the things you do most, one tap away (also the quick way to manage things on a computer). */
+export function nodeMenu(node: InvNode, t: (k: string, v?: Record<string, string | number>) => string) {
+  const name = node.name || 'Untitled';
+  dialog(name, undefined, [
+    { text: t('menu.open'), onPress: () => openNode(node.id) },
+    { text: t('node.edit'), onPress: () => router.push({ pathname: '/edit', params: { id: node.id } }) },
+    { text: t('node.move'), onPress: () => router.push({ pathname: '/move', params: { id: node.id } }) },
+    { text: t('node.label'), onPress: () => router.push({ pathname: '/label', params: { id: node.id } }) },
+    {
+      text: t('node.delete'),
+      style: 'destructive',
+      onPress: async () => {
+        const ids = await deleteNode(node.id);
+        toast(t('toast.deleted', { name }), { label: t('toast.undo'), onPress: () => restoreNodes(ids) });
+      },
+    },
+    { text: t('menu.cancel'), style: 'cancel' },
+  ]);
+}
+
 /** One row in the list, detailed and compact views. */
-export function NodeRowView({ node, inv, mode, now }: { node: InvNode; inv: Inventory; mode: Mode; now: number }) {
+export function NodeRowView({ node, inv, mode, now, last }: { node: InvNode; inv: Inventory; mode: Mode; now: number; last?: boolean }) {
   const theme = useTheme();
   const t = useT();
   const flagFor = useFlag();
@@ -79,45 +108,57 @@ export function NodeRowView({ node, inv, mode, now }: { node: InvNode; inv: Inve
   const flag = flagFor(node, now);
   const counts = countsText(inv, node);
   const path = node.ancestors.length ? pathOf(inv, node).slice(0, -1).map((p) => p.name).join(' › ') : '';
-  const size = mode === 'compact' ? 32 : mode === 'detailed' ? 76 : 56;
+  const size = mode === 'compact' ? 30 : mode === 'detailed' ? 76 : 46;
   const prev = mode === 'detailed' && node.kind !== 'item' ? previewNames(inv, node, 4) : null;
   return (
-    <PressableScale
-      onPress={() => openNode(node.id)}
-      scaleTo={0.99}
-      accessibilityLabel={`${node.name || 'Untitled'}${node.code ? ', ' + node.code : ''}${counts ? ', ' + counts : ''}`}
-      style={[styles.row, { paddingVertical: mode === 'compact' ? 6 : 9, borderBottomColor: theme.border }]}>
-      <SmallThumb node={node} size={size} />
-      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <ThemedText type="smallBold" numberOfLines={1} style={{ fontSize: mode === 'compact' ? 15 : 16.5, lineHeight: 21, flexShrink: 1 }}>{node.name || 'Untitled'}</ThemedText>
-          <CodeBadge node={node} />
-        </View>
-        {mode !== 'compact' && path ? <ThemedText themeColor="textSecondary" numberOfLines={1} style={{ fontSize: 13, lineHeight: 17 }}>{path}</ThemedText> : null}
-        {mode === 'detailed' ? (
-          <>
-            {prev && prev.names.length ? (
-              <ThemedText themeColor="textSecondary" numberOfLines={2} style={{ fontSize: 13, lineHeight: 17 }}>
-                {prev.names.join(', ')}{prev.more ? `, ${t('row.more', { n: prev.more })}` : ''}
-              </ThemedText>
-            ) : null}
-            <ThemedText themeColor="textSecondary" numberOfLines={1} style={{ fontSize: 12.5, lineHeight: 16 }}>
-              {[node.kind === 'item' ? '' : counts, node.tags.slice(0, 3).map((g) => '#' + g).join(' '), node.last_seen_at ? t('row.seen', { when: timeAgo(node.last_seen_at) }) : ''].filter(Boolean).join('  ·  ')}
+    <View style={[styles.row, { paddingVertical: mode === 'compact' ? 8 : 14, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderBottomColor: theme.border }]}>
+      <PressableScale
+        onPress={() => openNode(node.id)}
+        scaleTo={0.99}
+        accessibilityLabel={`${node.name || 'Untitled'}${node.code ? ', ' + node.code : ''}${counts ? ', ' + counts : ''}`}
+        style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+        <SmallThumb node={node} size={size} />
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <ThemedText numberOfLines={1} style={{ fontSize: mode === 'compact' ? 16 : 18, lineHeight: 23, fontWeight: '700', flexShrink: 1 }}>{node.name || 'Untitled'}</ThemedText>
+            <CodeBadge node={node} />
+          </View>
+          {mode !== 'compact' ? (
+            <ThemedText themeColor="textSecondary" numberOfLines={1} style={{ fontSize: 14.5, lineHeight: 19 }}>
+              {t('row.modified', { when: timeAgo(node.updated_at) })}{counts && mode === 'list' ? '  ·  ' + counts : ''}
             </ThemedText>
-          </>
-        ) : null}
-        {flag ? <Text style={{ color: flag.color, fontSize: 12.5, fontWeight: '700' }} numberOfLines={1}>{flag.text}</Text> : null}
-      </View>
-      {mode !== 'detailed' && counts ? <ThemedText themeColor="textSecondary" style={{ fontSize: 13 }} numberOfLines={1}>{counts}</ThemedText> : null}
-      <SymbolView name="chevron.right" size={12} tintColor={theme.textSecondary} />
-    </PressableScale>
+          ) : null}
+          {mode === 'detailed' ? (
+            <>
+              {path ? <ThemedText themeColor="textSecondary" numberOfLines={1} style={{ fontSize: 13, lineHeight: 17 }}>{path}</ThemedText> : null}
+              {prev && prev.names.length ? (
+                <ThemedText themeColor="textSecondary" numberOfLines={2} style={{ fontSize: 13, lineHeight: 17 }}>
+                  {prev.names.join(', ')}{prev.more ? `, ${t('row.more', { n: prev.more })}` : ''}
+                </ThemedText>
+              ) : null}
+              <ThemedText themeColor="textSecondary" numberOfLines={1} style={{ fontSize: 12.5, lineHeight: 16 }}>
+                {[node.kind === 'item' ? '' : counts, node.tags.slice(0, 3).map((g) => '#' + g).join(' '), node.last_seen_at ? t('row.seen', { when: timeAgo(node.last_seen_at) }) : ''].filter(Boolean).join('  ·  ')}
+              </ThemedText>
+            </>
+          ) : null}
+          {flag ? <Text style={{ color: flag.color, fontSize: 13, fontWeight: '700' }} numberOfLines={1}>{flag.text}</Text> : null}
+        </View>
+        {mode === 'compact' && counts ? <ThemedText themeColor="textSecondary" style={{ fontSize: 13 }} numberOfLines={1}>{counts}</ThemedText> : null}
+      </PressableScale>
+      {node.kind !== 'item' ? <SymbolView name="shippingbox" size={22} tintColor={theme.textSecondary} /> : null}
+      <PressableScale onPress={() => nodeMenu(node, t)} accessibilityLabel={t('menu.more', { name: node.name || 'Untitled' })} hitSlop={8} style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}>
+        <SymbolView name="ellipsis" size={20} tintColor={theme.text} />
+      </PressableScale>
+    </View>
   );
 }
 
+/** Rows grouped in one rounded card, like the lists people are used to. */
 export function NodeRowList({ nodes, inv, mode, now }: { nodes: InvNode[]; inv: Inventory; mode: Mode; now: number }) {
+  const theme = useTheme();
   return (
-    <View style={{ paddingHorizontal: 16 }}>
-      {nodes.map((n) => <NodeRowView key={n.id} node={n} inv={inv} mode={mode} now={now} />)}
+    <View style={{ marginHorizontal: 16, borderRadius: 22, backgroundColor: theme.backgroundElement, paddingLeft: 16, paddingRight: 6, overflow: 'hidden' }}>
+      {nodes.map((n, i) => <NodeRowView key={n.id} node={n} inv={inv} mode={mode} now={now} last={i === nodes.length - 1} />)}
     </View>
   );
 }
@@ -156,5 +197,5 @@ export function SmallGrid({ nodes, inv, now }: { nodes: InvNode[]; inv: Inventor
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: StyleSheet.hairlineWidth },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
 });

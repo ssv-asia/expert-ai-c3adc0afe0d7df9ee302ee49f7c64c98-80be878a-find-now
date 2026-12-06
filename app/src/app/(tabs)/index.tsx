@@ -11,6 +11,9 @@ import { returnNode } from '@/db/activity';
 import { useLayout } from '@/lib/layout';
 import { usePrefs } from '@/lib/prefs';
 import { ViewSwitcher } from '@/components/view-switcher';
+import { GroupLabel, RadioRow, Sheet, SquareButton, WideButton } from '@/components/sheet';
+import { useAccount } from '@/lib/account-hook';
+import { setPref, type SortKey } from '@/lib/prefs';
 import { OutlineResults } from '@/components/outline';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Chip, EmptyState, PressableScale } from '@/components/ui';
@@ -22,7 +25,6 @@ import { dialog } from '@/lib/dialog';
 import { markOnboardingSeen, onboardingSeen, useT } from '@/lib/i18n';
 import { router } from 'expo-router';
 import {
-  HOME_SORT_LABEL,
   VIEW_KEY,
   VIEW_LABEL,
   expiryState,
@@ -33,7 +35,6 @@ import {
   searchInventory,
   sortNodes,
   useInventory,
-  type HomeSort,
   type Inventory,
   type ViewFilter,
 } from '@/lib/inventory';
@@ -61,7 +62,8 @@ export default function HomeScreen() {
   }, [ready, inv.list.length]);
   const [query, setQuery] = useState('');
   const [chosenView, setView] = useState<ViewFilter | null>(null);
-  const [sort, setSort] = useState<HomeSort>('added');
+  const sort = prefs.sortKey;
+  const [sortOpen, setSortOpen] = useState(false);
   const [expiringOnly, setExpiringOnly] = useState(false);
   // Big libraries: draw the first screens of tiles at once and more as you scroll, so filters stay instant.
   const PAGE = 48;
@@ -91,10 +93,11 @@ export default function HomeScreen() {
   const nodes = useMemo(() => {
     let list = inv.list.filter((n) => matchesView(n, view));
     if (expiringOnly) list = list.filter((n) => expiryState(n, now));
-    return sortNodes(list, expiringOnly && sort === 'added' ? 'expiry' : sort);
-  }, [inv, view, sort, expiringOnly, now]);
+    const sorted = sortNodes(list, expiringOnly ? 'expiry' : sort);
+    return prefs.sortRev && !expiringOnly ? sorted.reverse() : sorted;
+  }, [inv, view, sort, prefs.sortRev, expiringOnly, now]);
 
-  const listKey = `${view}|${sort}|${expiringOnly}|${inv.loadedAt}`;
+  const listKey = `${view}|${sort}|${prefs.sortRev}|${expiringOnly}|${inv.loadedAt}`;
   const shown = shownFor.key === listKey ? shownFor.n : PAGE;
   const visible = useMemo(() => nodes.slice(0, shown), [nodes, shown]);
   const onScroll = (e: { nativeEvent: { contentOffset: { y: number }; contentSize: { height: number }; layoutMeasurement: { height: number } } }) => {
@@ -113,26 +116,39 @@ export default function HomeScreen() {
     return null;
   };
 
-  const pickSort = () =>
-    dialog('Sort by', undefined, [
-      ...(Object.keys(HOME_SORT_LABEL) as HomeSort[]).filter((k) => k !== 'manual').map((k) => ({ text: (k === sort ? '✓ ' : '') + HOME_SORT_LABEL[k], onPress: () => setSort(k) })),
-      { text: 'Cancel', style: 'cancel' as const },
-    ]);
+  const acct = useAccount();
+  const initials = ((acct.user as { name?: string; email?: string } | null)?.name || (acct.user as { email?: string } | null)?.email || '·').trim().split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || '·';
+  const reminders = useMemo(() => lentList(inv).length + inv.list.filter((n) => expiryState(n, now)).length, [inv, now]);
+  const bottomSearch = !wide && prefs.searchPos === 'bottom';
+  const searchRow = (
+    <SearchRow query={query} setQuery={setQuery} placeholder={t('home.search')} onSort={() => setSortOpen(true)} onAdd={() => showAddMenu(null, null)} sortLabel={t('sort.title')} addLabel="Add" />
+  );
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.background }}>
-      <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 16, gap: 12, paddingBottom: 8 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-          {wide ? <ThemedText style={styles.titleSmall} accessibilityRole="header">{t('tabs.places')}</ThemedText> : <ThemedText style={styles.title} accessibilityRole="header">Boxy</ThemedText>}
-          {inv.list.length > 0 ? <ViewSwitcher mode={prefs.view} /> : null}
-        </View>
+      <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 16, gap: 12, paddingBottom: 8 }}>
+        {wide ? null : (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 }}>
+            <PressableScale onPress={() => router.push('/scan')} accessibilityLabel={t('top.scan')} style={styles.bare}><SymbolView name="camera" size={24} tintColor={theme.textSecondary} /></PressableScale>
+            <PressableScale onPress={() => router.push('/onboarding')} accessibilityLabel={t('top.help')} style={styles.bare}><SymbolView name="questionmark.circle" size={24} tintColor={theme.textSecondary} /></PressableScale>
+            <View style={{ flex: 1 }} />
+            <PressableScale onPress={() => router.push('/reminders')} accessibilityLabel={t('top.reminders') + (reminders ? ` (${reminders})` : '')} style={styles.bare}>
+              <SymbolView name="bell" size={24} tintColor={theme.textSecondary} />
+              {reminders > 0 ? <View style={{ position: 'absolute', top: 4, right: 4, minWidth: 16, height: 16, borderRadius: 8, backgroundColor: '#F08A00', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>{reminders > 9 ? '9+' : reminders}</Text></View> : null}
+            </PressableScale>
+            <PressableScale onPress={() => router.push('/settings')} accessibilityLabel={t('top.account')} style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: theme.backgroundElement, alignItems: 'center', justifyContent: 'center' }}>
+              {acct.user ? <Text style={{ color: theme.textSecondary, fontSize: 15, fontWeight: '800' }}>{initials}</Text> : <SymbolView name="person.crop.circle" size={24} tintColor={theme.textSecondary} />}
+            </PressableScale>
+          </View>
+        )}
+        {wide ? <ThemedText style={styles.titleSmall} accessibilityRole="header">{t('tabs.places')}</ThemedText> : <ThemedText style={styles.title} accessibilityRole="header">Boxy</ThemedText>}
+        {bottomSearch ? null : searchRow}
         {inv.list.length > 0 ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 16 }} keyboardShouldPersistTaps="handled">
             {VIEWS.map((v) => (
               <Chip key={v} label={`${t(VIEW_KEY[v])} ${counts[v]}`} selected={view === v} onPress={() => setView(chosenView === v && v !== 'all' ? null : v)} />
             ))}
             {expiringCount > 0 ? <Chip label={`Expiring ${expiringCount}`} selected={expiringOnly} onPress={() => setExpiringOnly((x) => !x)} /> : null}
-            {!searching ? <Chip label={`Sort: ${HOME_SORT_LABEL[sort]}`} dashed onPress={pickSort} /> : null}
           </ScrollView>
         ) : null}
       </View>
@@ -165,6 +181,10 @@ export default function HomeScreen() {
           <>
             <LentStrip inv={inv} now={now} />
             <BackupReminder />
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingRight: 16 }}>
+              <GroupLabel>{t('home.content')}</GroupLabel>
+              <ViewSwitcher mode={prefs.view} />
+            </View>
             {prefs.view === 'cards' ? <NodeGrid nodes={visible} subtitleFor={subtitleFor} flagFor={flagFor} />
               : prefs.view === 'grid' ? <SmallGrid nodes={visible} inv={inv} now={now} />
               : prefs.view === 'tree' ? <TreeView inv={inv} now={now} />
@@ -175,7 +195,10 @@ export default function HomeScreen() {
           </>
         )}
       </ScrollView>
-      {wide ? null : <BottomSearch query={query} setQuery={setQuery} placeholder={t('home.search')} bottom={insets.bottom + 12} onAdd={() => showAddMenu(null, null)} />}
+      {bottomSearch ? (
+        <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingBottom: insets.bottom + 12, paddingTop: 14, paddingHorizontal: 16, backgroundColor: theme.background + 'EE' }}>{searchRow}</View>
+      ) : null}
+      <SortSheet visible={sortOpen} onClose={() => setSortOpen(false)} />
     </View>
   );
 }
@@ -216,48 +239,63 @@ function LentStrip({ inv, now }: { inv: Inventory; now: number }) {
   );
 }
 
-function SearchField({ query, setQuery, placeholder }: { query: string; setQuery: (s: string) => void; placeholder: string }) {
+function SearchRow({ query, setQuery, placeholder, onSort, onAdd, sortLabel, addLabel }: { query: string; setQuery: (s: string) => void; placeholder: string; onSort: () => void; onAdd: () => void; sortLabel: string; addLabel: string }) {
   const theme = useTheme();
   const searching = query.trim().length > 0;
   return (
-    <View style={[styles.search, { flex: 1, backgroundColor: theme.backgroundElement, borderWidth: 1, borderColor: theme.border, shadowColor: theme.shadow, shadowOpacity: 0.1, shadowRadius: 10, shadowOffset: { width: 0, height: 3 } }]}>
-      <SymbolView name="magnifyingglass" size={18} tintColor={theme.textSecondary} />
-      <TextInput
-        value={query}
-        onChangeText={setQuery}
-        placeholder={placeholder}
-        placeholderTextColor={theme.textSecondary}
-        autoCapitalize="none"
-        autoCorrect={false}
-        returnKeyType="search"
-        accessibilityLabel="Search inventory"
-        style={[styles.input, { color: theme.text }]}
-      />
-      {searching ? (
-        <PressableScale onPress={() => setQuery('')} accessibilityLabel="Clear search" hitSlop={10}>
-          <SymbolView name="xmark.circle.fill" size={18} tintColor={theme.textSecondary} />
-        </PressableScale>
-      ) : null}
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      <SquareButton icon="arrow.up.arrow.down" label={sortLabel} onPress={onSort} />
+      <View style={[styles.search, { flex: 1, backgroundColor: theme.backgroundElement }]}>
+        <SymbolView name="magnifyingglass" size={20} tintColor={theme.textSecondary} />
+        <TextInput
+          value={query}
+          onChangeText={setQuery}
+          placeholder={placeholder}
+          placeholderTextColor={theme.textSecondary}
+          autoCapitalize="none"
+          autoCorrect={false}
+          returnKeyType="search"
+          accessibilityLabel="Search inventory"
+          style={[styles.input, { color: theme.text }]}
+        />
+        {searching ? (
+          <PressableScale onPress={() => setQuery('')} accessibilityLabel="Clear search" hitSlop={10}>
+            <SymbolView name="xmark.circle.fill" size={18} tintColor={theme.textSecondary} />
+          </PressableScale>
+        ) : null}
+      </View>
+      <SquareButton icon="plus.app" label={addLabel} onPress={onAdd} />
     </View>
   );
 }
 
-/** Search lives at the bottom on a phone, where a thumb reaches it, next to the add button. */
-function BottomSearch({ query, setQuery, placeholder, bottom, onAdd }: { query: string; setQuery: (s: string) => void; placeholder: string; bottom: number; onAdd: () => void }) {
+/** "Sort Elements": what to sort by, and which way, then Apply. */
+function SortSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const t = useT();
+  const prefs = usePrefs();
+  const [key, setKey] = useState<SortKey>(prefs.sortKey);
+  const [rev, setRev] = useState(prefs.sortRev);
   const theme = useTheme();
+  // Start from the saved choice each time the sheet opens.
+  const [wasOpen, setWasOpen] = useState(false);
+  if (visible !== wasOpen) { setWasOpen(visible); if (visible) { setKey(prefs.sortKey); setRev(prefs.sortRev); } }
+  const dateLike = key !== 'name';
+  const keys: SortKey[] = ['name', 'added', 'modified', 'seen'];
   return (
-    <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingBottom: bottom, paddingTop: 14, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: theme.background + 'EE' }}>
-      <SearchField query={query} setQuery={setQuery} placeholder={placeholder} />
-      <PressableScale onPress={onAdd} accessibilityLabel="Add" style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: theme.accent, alignItems: 'center', justifyContent: 'center', shadowColor: theme.shadow, shadowOpacity: 0.22, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } }}>
-        <SymbolView name="plus" size={26} tintColor={theme.onAccent} />
-      </PressableScale>
-    </View>
+    <Sheet visible={visible} onClose={onClose} title={t('sort.title')}>
+      {keys.map((k) => <RadioRow key={k} label={t('sort.' + k)} hint={t('sort.' + k + '.h')} selected={key === k} onPress={() => { setKey(k); setRev(false); }} />)}
+      <View style={{ height: 1, backgroundColor: theme.text, opacity: 0.9, marginVertical: 10 }} />
+      <RadioRow label={dateLike ? t('sort.new') : t('sort.az')} selected={!rev} onPress={() => setRev(false)} />
+      <RadioRow label={dateLike ? t('sort.old') : t('sort.za')} selected={rev} onPress={() => setRev(true)} />
+      <WideButton title={t('sort.apply')} onPress={() => { setPref('sortKey', key); setPref('sortRev', rev); onClose(); }} />
+    </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
-  titleSmall: { fontFamily: Fonts.serif, fontSize: 34, lineHeight: 40, fontWeight: '400', letterSpacing: -0.3 },
-  title: { fontFamily: Fonts.serif, fontSize: 46, lineHeight: 50, fontWeight: '400', letterSpacing: -0.5 },
-  search: { height: 54, borderRadius: 27, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 18 },
+  titleSmall: { fontFamily: Fonts.serif, fontSize: 38, lineHeight: 44, fontWeight: '700', letterSpacing: -0.3 },
+  title: { fontFamily: Fonts.serif, fontSize: 52, lineHeight: 58, fontWeight: '700', letterSpacing: -0.5 },
+  search: { height: 52, borderRadius: 16, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16 },
+  bare: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   input: { flex: 1, minWidth: 0, fontSize: 17, height: 52, outlineStyle: 'none' } as any,
 });

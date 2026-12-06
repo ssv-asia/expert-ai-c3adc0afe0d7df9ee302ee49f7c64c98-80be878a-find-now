@@ -17,7 +17,7 @@ NEW = """list list-outline reorder-three grid apps albums albums-outline git-net
 swap-horizontal people person-add lock-closed cloud-offline language camera search cube qr-code sparkles time alert-circle
 checkmark-circle help-circle chevron-down chevron-up ellipsis-horizontal desktop phone-portrait home shield-checkmark
 flash bag-handle bookmark trending-up eye notifications pricetags brush hand-left arrow-undo-circle
-arrow-redo-circle create ribbon rocket repeat finger-print""".split()
+arrow-redo-circle create ribbon rocket repeat finger-print notifications-outline person-add-outline funnel-outline add-circle-outline person-circle-outline""".split()
 names = sorted(set(existing) | set(NEW))
 missing = [n for n in names if n not in glyphmap]
 if missing: sys.exit('Unknown Ionicons names: %s' % missing)

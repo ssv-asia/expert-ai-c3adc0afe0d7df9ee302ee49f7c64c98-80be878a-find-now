@@ -85,6 +85,11 @@ const MAP: Partial<Record<string, IonName>> = {
   'eye.fill': 'eye',
   'magnifyingglass.circle.fill': 'search',
   'questionmark.circle.fill': 'help-circle',
+  bell: 'notifications-outline',
+  'person.badge.plus': 'person-add-outline',
+  'line.3.horizontal.decrease': 'funnel-outline',
+  'plus.app': 'add-circle-outline',
+  'person.crop.circle': 'person-circle-outline',
 };
 
 export function SymbolView({

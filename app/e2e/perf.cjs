@@ -30,7 +30,7 @@ fs.writeFileSync(file, JSON.stringify({ format: 'findnow-inventory', version: 1,
   await page.getByText('OK', { exact: true }).last().click();
   await page.getByText('Places', { exact: true }).first().click();
   await page.getByText(new RegExp(`^Items ${N_ROOMS * N_BOXES * N_ITEMS}`)).waitFor({ timeout: 30000 });
-  const search = page.getByPlaceholder('Search places, boxes, items');
+  const search = page.getByPlaceholder('Search your inventory');
   const times = [];
   for (const q of ['d', 'dr', 'dri', 'dril', 'drill', 'drill 3', 'stuff', 'zzzz']) {
     const t = await page.evaluate(async (q) => {
