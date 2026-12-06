@@ -1,3 +1,4 @@
+import { useT } from '@/lib/i18n';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from '@/components/icon';
 import React, { useState } from 'react';
@@ -13,6 +14,7 @@ import { dialog } from '@/lib/dialog';
 
 /** Pick a destination by drilling down; "Move Here" confirms the current level. */
 export default function MoveScreen() {
+  const t = useT();
   const { id } = useLocalSearchParams<{ id: string }>();
   const theme = useTheme();
   const [dest, setDest] = useState<string | null>(null);
@@ -40,7 +42,7 @@ export default function MoveScreen() {
         options={{
           headerLeft: () => (
             <PressableScale onPress={() => router.back()}>
-              <Text style={{ color: theme.accent, fontSize: 17 }}>Cancel</Text>
+              <Text style={{ color: theme.accent, fontSize: 17 }}>{t('common.cancel')}</Text>
             </PressableScale>
           ),
         }}
@@ -60,7 +62,7 @@ export default function MoveScreen() {
               onPress={() => setDest(destPath && destPath.length > 1 ? destPath[destPath.length - 2].id : null)}
               style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 16 }}>
               <SymbolView name="chevron.left" size={16} tintColor={theme.accent} />
-              <Text style={{ color: theme.accent, fontSize: 17 }}>Back</Text>
+              <Text style={{ color: theme.accent, fontSize: 17 }}>{t('common.back')}</Text>
             </PressableScale>
           ) : null}
           {options.length === 0 ? (

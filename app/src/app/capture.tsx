@@ -1,3 +1,4 @@
+import { useT } from '@/lib/i18n';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
@@ -37,6 +38,7 @@ import { takePendingPhoto } from '@/lib/pending-photo';
 type Params = { parentId?: string; parentKind?: string; mode?: 'camera' | 'library' };
 
 export default function CaptureScreen() {
+  const t = useT();
   const params = useLocalSearchParams<Params>();
   const parentId = params.parentId ? params.parentId : null;
   const parentKind = (params.parentKind || null) as NodeKind | null;
@@ -327,9 +329,9 @@ export default function CaptureScreen() {
               </View>
             ) : null}
 
-            <Button title="Save" icon="checkmark" onPress={() => save(false)} disabled={saving} />
-            <Button title="Save & Add Another" icon="camera" kind="secondary" onPress={() => save(true)} disabled={saving} />
-            <Button title="Retake" kind="secondary" onPress={resetForNext} disabled={saving} />
+            <Button title={t('common.save')} icon="checkmark" onPress={() => save(false)} disabled={saving} />
+            <Button title={t('cap.saveAnother')} icon="camera" kind="secondary" onPress={() => save(true)} disabled={saving} />
+            <Button title={t('cap.retake')} kind="secondary" onPress={resetForNext} disabled={saving} />
             {savedCount > 0 ? (
               <ThemedText themeColor="textSecondary" type="small" style={{ textAlign: 'center' }}>
                 {savedCount} saved this session
@@ -355,7 +357,7 @@ export default function CaptureScreen() {
           <View style={{ width: 44 }} />
         </View>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 32 }}>
-          <Text style={{ color: '#fff', fontSize: 22, fontWeight: '600', textAlign: 'center' }}>Take a photo</Text>
+          <Text style={{ color: '#fff', fontSize: 22, fontWeight: '600', textAlign: 'center' }}>{t('cap.takePhoto')}</Text>
           <Text style={{ color: '#ffffffb0', fontSize: 15, textAlign: 'center' }}>
             Opens your camera. Find Now names it, cuts it out and files it.
           </Text>
@@ -376,11 +378,11 @@ export default function CaptureScreen() {
   if (!perm?.granted) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.background, justifyContent: 'center' }}>
-        <EmptyState symbol="camera" title="Camera access needed" body="Find Now takes a photo of each place, box and item.">
-          <Button title="Allow Camera" onPress={() => { requestPerm().catch(() => setCamBroken(true)); }} />
-          {web ? <Button title="Use the camera app instead" kind="secondary" onPress={takeWithCameraApp} /> : null}
-          <Button title="Choose from Library" kind="secondary" onPress={pickFromLibrary} />
-          <Button title="Cancel" kind="secondary" onPress={() => router.back()} />
+        <EmptyState symbol="camera" title={t('cap.camNeeded')} body={t('cap.camBody')}>
+          <Button title={t('scan.allow')} onPress={() => { requestPerm().catch(() => setCamBroken(true)); }} />
+          {web ? <Button title={t('cap.cameraApp')} kind="secondary" onPress={takeWithCameraApp} /> : null}
+          <Button title={t('add.library')} kind="secondary" onPress={pickFromLibrary} />
+          <Button title={t('common.cancel')} kind="secondary" onPress={() => router.back()} />
         </EmptyState>
       </View>
     );

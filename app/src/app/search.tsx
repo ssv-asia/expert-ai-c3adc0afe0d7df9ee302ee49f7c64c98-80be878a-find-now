@@ -1,3 +1,4 @@
+import { useT } from '@/lib/i18n';
 import { Image } from 'expo-image';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
@@ -55,6 +56,7 @@ function ResultRow({ hit, q }: { hit: SearchHit; q: string }) {
 type Row = { type: 'header'; title: string } | { type: 'hit'; hit: SearchHit };
 
 export default function SearchScreen() {
+  const t = useT();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { scopeId } = useLocalSearchParams<{ scopeId?: string }>();
@@ -101,14 +103,14 @@ export default function SearchScreen() {
           ) : null}
         </View>
         <PressableScale onPress={() => router.back()} accessibilityLabel="Cancel" haptic={false}>
-          <Text style={{ color: theme.text, fontSize: 17, fontWeight: '500' }}>Cancel</Text>
+          <Text style={{ color: theme.text, fontSize: 17, fontWeight: '500' }}>{t('common.cancel')}</Text>
         </PressableScale>
       </View>
 
       {scopeId ? (
         <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingTop: 12 }}>
           <Chip label={`In ${scopeNode?.name || 'here'}`} selected={!everywhere} onPress={() => setEverywhere(false)} />
-          <Chip label="Whole inventory" selected={everywhere} onPress={() => setEverywhere(true)} />
+          <Chip label={t('search.whole')} selected={everywhere} onPress={() => setEverywhere(true)} />
         </View>
       ) : null}
 
@@ -125,9 +127,9 @@ export default function SearchScreen() {
       )}
 
       {!searching ? (
-        <EmptyState symbol="magnifyingglass" title="Find anything" body="Search by name, notes, tag or box code (like A05). Each result shows exactly where it lives." />
+        <EmptyState symbol="magnifyingglass" title={t('search.findTitle')} body="Search by name, notes, tag or box code (like A05). Each result shows exactly where it lives." />
       ) : hits === undefined ? null : hits.length === 0 ? (
-        <EmptyState symbol="questionmark.circle" title="No matches" body="Try a different word, clear the tag filter, or search the whole inventory." />
+        <EmptyState symbol="questionmark.circle" title={t('search.noMatches')} body="Try a different word, clear the tag filter, or search the whole inventory." />
       ) : (
         <FlatList
           data={rows}
