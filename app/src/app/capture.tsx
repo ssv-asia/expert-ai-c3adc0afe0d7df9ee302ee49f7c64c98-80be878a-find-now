@@ -27,6 +27,7 @@ import { localMlSupported, warmUpMl } from '@/lib/ml';
 import { warmUpOcr } from '@/lib/ocr';
 import { getLocalAi } from '@/lib/settings';
 import { analyzePhoto, splitIntoItems } from '@/lib/analyze';
+import { rememberCorrection } from '@/lib/corrections';
 import type { Blob2 } from '@/lib/ml';
 import { dialog } from '@/lib/dialog';
 import { isIOSWeb } from '@/lib/device';
@@ -60,6 +61,7 @@ export default function CaptureScreen() {
   const [savedCount, setSavedCount] = useState(0);
   const parentNameRef = useRef<string | undefined>(undefined);
   const nameTouched = useRef(false);
+  const suggestedRef = useRef<string | null>(null);
   const kindTouched = useRef(false);
   const parentKindRef = useRef<NodeKind | null>(parentKind);
   const [objects, setObjects] = useState<Blob2[]>([]);
@@ -85,6 +87,7 @@ export default function CaptureScreen() {
     setSuggestNote(null);
     setSuggesting(false);
     nameTouched.current = false;
+    suggestedRef.current = null;
     kindTouched.current = false;
     setObjects([]);
     setKindNote(null);
@@ -104,6 +107,7 @@ export default function CaptureScreen() {
     try {
       const a = await analyzePhoto(uri, parentKindRef.current);
       if (mine !== runId.current) return;
+      suggestedRef.current = a.suggested;
       if (a.name && !nameTouched.current) setName(a.name);
       if (!kindTouched.current) setKind(a.kind);
       setKindNote(a.kindSource === 'detected' ? `Looks like ${KIND_LABEL[a.kind].toLowerCase()}` : null);
@@ -189,6 +193,7 @@ export default function CaptureScreen() {
           qty: kind === 'item' ? qty : 1,
           tags,
         });
+        if (nameTouched.current) rememberCorrection(suggestedRef.current, name);
         autoCutout(created.id, rel); // background; never blocks saving
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
         if (another) {

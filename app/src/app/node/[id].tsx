@@ -186,7 +186,10 @@ export default function NodeDetail() {
         <View style={{ flexDirection: 'row', justifyContent: 'space-around', paddingHorizontal: 8, paddingBottom: 8 }}>
           {localMlSupported && node.photo_uri ? (
             node.cutout_uri ? (
-              <Action icon="photo.badge.checkmark" label="Original" onPress={() => removeCutout(node.id, node.cutout_uri!)} />
+              <>
+                <Action icon="pencil.tip" label="Refine" onPress={() => router.push({ pathname: '/cutout', params: { id: node.id } })} />
+                <Action icon="photo.badge.checkmark" label="Original" onPress={() => removeCutout(node.id, node.cutout_uri!)} />
+              </>
             ) : (
               <Action
                 icon="scissors"

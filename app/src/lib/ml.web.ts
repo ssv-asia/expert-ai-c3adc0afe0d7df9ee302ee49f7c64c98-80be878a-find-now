@@ -427,12 +427,12 @@ function keepMainRegions(map: Float32Array, S: number, minShare = 0.12): Uint8Ar
   return grown;
 }
 
-/** Make a transparent-background PNG of the main object in a stored photo. Returns its stored path. */
-export async function cutoutForPhoto(photoRel: string, quality: CutoutQuality = 'best'): Promise<string | null> {
+export type CutoutWork = { photo: HTMLCanvasElement; alpha: Uint8ClampedArray; W: number; H: number };
+
+async function photoCanvas(photoRel: string): Promise<{ photo: HTMLCanvasElement; W: number; H: number } | null> {
   const blob = await idbGet<Blob>('photos', photoRel);
   if (!blob) return null;
   const bmp = await bitmapFromBlob(blob);
-
   const scale = Math.min(1, 1280 / Math.max(bmp.width, bmp.height));
   const W = Math.max(1, Math.round(bmp.width * scale));
   const H = Math.max(1, Math.round(bmp.height * scale));
@@ -441,7 +441,14 @@ export async function cutoutForPhoto(photoRel: string, quality: CutoutQuality = 
   pctx.imageSmoothingQuality = 'high';
   pctx.drawImage(bmp, 0, 0, W, H);
   bmp.close?.();
+  return { photo, W, H };
+}
 
+/** Find the main object: a photo-sized canvas plus a 0-255 "how much of the object is here" value per pixel. */
+export async function detectCutout(photoRel: string, quality: CutoutQuality = 'best'): Promise<CutoutWork | null> {
+  const base = await photoCanvas(photoRel);
+  if (!base) return null;
+  const { photo, W, H } = base;
   const { map, S } = await saliency(photo, quality);
   const keep = keepMainRegions(map, S);
 
@@ -459,21 +466,56 @@ export async function cutoutForPhoto(photoRel: string, quality: CutoutQuality = 
   fctx.imageSmoothingQuality = 'high';
   fctx.drawImage(maskSmall, 0, 0, W, H);
   const maskPx = fctx.getImageData(0, 0, W, H).data;
-  const img = pctx.getImageData(0, 0, W, H);
+  const alpha = new Uint8ClampedArray(W * H);
   const G = 256;
-  let minX = W, minY = H, maxX = -1, maxY = -1;
+  let any = false;
   for (let y = 0; y < H; y++) {
     const gy = Math.min(G - 1, ((y / H) * G) | 0);
     for (let x = 0; x < W; x++) {
-      const i = (y * W + x) * 4;
-      const m = maskPx[i + 3] / 255;
+      const m = maskPx[(y * W + x) * 4 + 3] / 255;
       // Smoothstep: crisp edge, no grey halo, soft 1-2 px transition.
       const t = Math.min(1, Math.max(0, (m - 0.2) / 0.6));
-      let alpha = t * t * (3 - 2 * t);
-      if (!keep[gy * G + Math.min(G - 1, ((x / W) * G) | 0)]) alpha = 0;
-      const a8 = Math.round(alpha * 255);
-      img.data[i + 3] = a8;
-      if (a8 > 128) {
+      let a = t * t * (3 - 2 * t);
+      if (!keep[gy * G + Math.min(G - 1, ((x / W) * G) | 0)]) a = 0;
+      alpha[y * W + x] = Math.round(a * 255);
+      if (a > 0.5) any = true;
+    }
+  }
+  return any ? { photo, alpha, W, H } : null;
+}
+
+// Where each cut-out sits in its photo, so it can be reopened for touching up without detecting again.
+const BOXES_KEY = 'findnow.cutBoxes';
+type CutBox = [number, number, number, number]; // x, y, photo width, photo height
+function readBoxes(): Record<string, CutBox> {
+  try {
+    return JSON.parse(localStorage.getItem(BOXES_KEY) ?? '{}');
+  } catch {
+    return {};
+  }
+}
+function rememberBox(rel: string, box: CutBox) {
+  try {
+    const all = readBoxes();
+    all[rel] = box;
+    const keys = Object.keys(all);
+    for (const k of keys.slice(0, Math.max(0, keys.length - 400))) delete all[k];
+    localStorage.setItem(BOXES_KEY, JSON.stringify(all));
+  } catch {
+    // not critical
+  }
+}
+
+/** Crop to the object, write a transparent PNG and store it. */
+export async function composeCutout(work: CutoutWork): Promise<string | null> {
+  const { photo, alpha, W, H } = work;
+  const img = photo.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, W, H);
+  let minX = W, minY = H, maxX = -1, maxY = -1;
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const a = alpha[y * W + x];
+      img.data[(y * W + x) * 4 + 3] = a;
+      if (a > 128) {
         if (x < minX) minX = x;
         if (x > maxX) maxX = x;
         if (y < minY) minY = y;
@@ -481,9 +523,9 @@ export async function cutoutForPhoto(photoRel: string, quality: CutoutQuality = 
       }
     }
   }
-  if (maxX < 0) return null; // nothing found
-  pctx.putImageData(img, 0, 0);
-
+  if (maxX < 0) return null; // nothing left
+  const full = canvasOf(W, H);
+  full.getContext('2d')!.putImageData(img, 0, 0);
   const mx = Math.round((maxX - minX) * 0.04) + 2;
   const my = Math.round((maxY - minY) * 0.04) + 2;
   const cx = Math.max(0, minX - mx);
@@ -491,13 +533,40 @@ export async function cutoutForPhoto(photoRel: string, quality: CutoutQuality = 
   const cw = Math.min(W, maxX + mx) - cx;
   const ch = Math.min(H, maxY + my) - cy;
   const outC = canvasOf(cw, ch);
-  outC.getContext('2d')!.drawImage(photo, cx, cy, cw, ch, 0, 0, cw, ch);
+  outC.getContext('2d')!.drawImage(full, cx, cy, cw, ch, 0, 0, cw, ch);
   const png: Blob = await new Promise((resolve, reject) => outC.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not encode the cut-out'))), 'image/png'));
-  return saveBlobPhoto(png, 'png');
+  const rel = await saveBlobPhoto(png, 'png');
+  rememberBox(rel, [cx, cy, W, H]);
+  return rel;
+}
+
+/** Make a transparent-background PNG of the main object in a stored photo. Returns its stored path. */
+export async function cutoutForPhoto(photoRel: string, quality: CutoutQuality = 'best'): Promise<string | null> {
+  const work = await detectCutout(photoRel, quality);
+  return work ? composeCutout(work) : null;
+}
+
+/** Reopen an existing cut-out for touching up: its photo plus its mask. Null if its position is not known on this device. */
+export async function loadCutoutWork(photoRel: string, cutoutRel: string): Promise<CutoutWork | null> {
+  const box = readBoxes()[cutoutRel];
+  const [base, blob] = await Promise.all([photoCanvas(photoRel), idbGet<Blob>('photos', cutoutRel)]);
+  if (!box || !base || !blob || box[2] !== base.W || box[3] !== base.H) return null;
+  const bmp = await bitmapFromBlob(blob);
+  const c = canvasOf(bmp.width, bmp.height);
+  const g = c.getContext('2d', { willReadFrequently: true })!;
+  g.drawImage(bmp, 0, 0);
+  bmp.close?.();
+  const px = g.getImageData(0, 0, c.width, c.height).data;
+  const alpha = new Uint8ClampedArray(base.W * base.H);
+  for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
+    const X = x + box[0], Y = y + box[1];
+    if (X < base.W && Y < base.H) alpha[Y * base.W + X] = px[(y * c.width + x) * 4 + 3];
+  }
+  return { photo: base.photo, alpha, W: base.W, H: base.H };
 }
 
 // Handle for the browser tests and for debugging in the console.
-if (typeof window !== 'undefined') (window as any).__ml = { findObjects, classifyTopK, cutoutForPhoto, saveBlobPhoto, idbGet };
+if (typeof window !== 'undefined') (window as any).__ml = { findObjects, classifyTopK, cutoutForPhoto, detectCutout, composeCutout, loadCutoutWork, saveBlobPhoto, idbGet };
 
 /** Load the engine and both models in the background (while the camera is open) so the first photo is instant. */
 export function warmUpMl() {

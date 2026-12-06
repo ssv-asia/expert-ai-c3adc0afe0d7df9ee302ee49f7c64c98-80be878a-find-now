@@ -4,7 +4,7 @@ const { chromium, devices } = require('playwright');
 const fs = require('fs');
 const url = 'http://localhost:4173/';
 const ok = (c, m) => { console.log(c ? 'PASS' : 'FAIL', m); if (!c) process.exitCode = 1; };
-const IMG = process.env.IOS_TEST_IMAGE || '/tmp/ios-test.jpg';
+const IMG = process.env.IOS_TEST_IMAGE || require('path').join(__dirname, 'fixtures', 'dog.jpg');
 const phone = devices['iPhone 13'];
 
 (async () => {

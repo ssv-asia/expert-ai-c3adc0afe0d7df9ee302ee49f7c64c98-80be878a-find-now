@@ -44,6 +44,7 @@ const MAP: Partial<Record<string, IonName>> = {
   tablecells: 'document-text-outline',
   trash: 'trash-outline',
   pencil: 'pencil',
+  'pencil.tip': 'color-wand-outline',
   'arrow.up.right.square': 'open-outline',
   'arrow.down.to.line': 'enter-outline',
   printer: 'print-outline',

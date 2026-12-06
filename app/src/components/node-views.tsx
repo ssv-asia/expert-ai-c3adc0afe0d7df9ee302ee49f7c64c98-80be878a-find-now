@@ -1,13 +1,14 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import React from 'react';
-import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { KindIcon, PressableScale } from '@/components/ui';
 import { ThemedText } from '@/components/themed-text';
 import { Radius } from '@/constants/theme';
 import type { NodeRow, NodeWithCount } from '@/db/types';
 import { useTheme } from '@/hooks/use-theme';
+import { useCutoutBusy } from '@/lib/cutout-busy';
 import { usePhotoUri } from '@/lib/photos';
 
 export const GRID_GAP = 14;
@@ -25,6 +26,7 @@ export function NodeTile({ node, width, aspect = 1, subtitle, flag }: { node: No
   const theme = useTheme();
   const cut = usePhotoUri(node.cutout_uri);
   const photo = usePhotoUri(node.photo_uri);
+  const working = useCutoutBusy(node.id);
   const [ratio, setRatio] = React.useState(aspect);
   const height = width * ratio;
   return (
@@ -48,6 +50,11 @@ export function NodeTile({ node, width, aspect = 1, subtitle, flag }: { node: No
             <KindIcon kind={node.kind} size={44} color={theme.textSecondary} />
           </View>
         )}
+        {working ? (
+          <View style={[styles.badge, { backgroundColor: theme.backgroundElement, left: 8, right: 'auto', top: 'auto', bottom: 8, minWidth: 28, height: 28 }]} accessibilityLabel="Cutting out">
+            <ActivityIndicator size="small" />
+          </View>
+        ) : null}
         {node.child_count > 0 ? (
           <View style={[styles.badge, { backgroundColor: theme.accent }]}>
             <Text style={{ color: theme.onAccent, fontSize: 12, fontWeight: '700' }}>{node.child_count}</Text>
