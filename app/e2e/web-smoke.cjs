@@ -93,7 +93,7 @@ const ok = (c, m) => { console.log(c ? 'PASS' : 'FAIL', m); if (!c) process.exit
 
   // label screen
   await page.waitForTimeout(700);
-  await page.getByText('Label', { exact: true }).last().click();
+  await page.getByLabel('Label', { exact: true }).last().click();
   await page.waitForTimeout(600);
   await page.screenshot({ path: OUT + '/08-label.png' });
   const svgCount = await page.locator('svg').count();

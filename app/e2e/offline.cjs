@@ -13,7 +13,7 @@ const ok = (c, m) => { console.log(c ? 'PASS' : 'FAIL', m); if (!c) process.exit
   await ctx.setOffline(true);
   await page.goto('http://localhost:4173/?sw=1');
   await page.getByText(/^Areas 4/).waitFor({ timeout: 30000 }).then(() => ok(true, 'app and data open offline'), () => ok(false, 'app and data open offline'));
-  await page.getByPlaceholder('Search places, boxes, items').fill('mug');
+  await page.getByPlaceholder('Search your inventory').fill('mug');
   await page.getByText('Blue Mug').first().waitFor({ timeout: 5000 }).then(() => ok(true, 'search works offline'), () => ok(false, 'search works offline'));
   await b.close();
 })().catch((e) => { console.error('E2E FAILED:', e.message.split('\n').slice(0, 6).join('\n')); process.exit(1); });

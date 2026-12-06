@@ -1,7 +1,8 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { Platform, View, useColorScheme } from 'react-native';
+import { Platform, View } from 'react-native';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 
 import { DesktopSidebar } from '@/components/desktop-sidebar';
 import { useLayout } from '@/lib/layout';
@@ -17,7 +18,7 @@ import { startAutoSync } from '@/lib/account';
 import { prefetchSmartFeatures } from '@/lib/prefetch';
 
 export default function RootLayout() {
-  const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
+  const scheme = useColorScheme();
   const colors = Colors[scheme];
   const [ready, setReady] = useState(false);
   const { wide } = useLayout();
@@ -71,6 +72,7 @@ export default function RootLayout() {
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="node/[id]" options={{ title: '' }} />
           <Stack.Screen name="n/[id]" options={{ headerShown: false }} />
+          <Stack.Screen name="reminders" options={{ headerShown: false }} />
           <Stack.Screen name="search" options={{ title: 'Search', headerShown: false, animation: 'fade' }} />
           <Stack.Screen name="capture" options={{ headerShown: false, presentation: 'fullScreenModal' }} />
           <Stack.Screen name="edit" options={{ presentation: 'modal', title: 'Edit' }} />

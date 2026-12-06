@@ -2,6 +2,13 @@
 import type { Dict } from './i18n-strings';
 
 export const NEW_EN: Dict = {
+  'set.signIn': 'Sign in', 'set.signInSub': 'Optional. Back up online, use more than one device, share with family.', 'set.appearance': 'Appearance', 'set.appearance.dark': 'Dark', 'set.appearance.light': 'Light', 'set.appearance.system': 'Same as my phone', 'set.searchPos': 'Search bar', 'set.searchPos.bottom': 'At the bottom', 'set.searchPos.bottomHint': 'Easier with one hand', 'set.searchPos.top': 'At the top',
+  'edit.type': 'Type', 'edit.identification': 'Identification', 'edit.tags': 'Tags', 'edit.notes': 'Notes', 'edit.attributes': 'Attributes', 'edit.tagHint': 'Add a tag, then return', 'edit.manageFields': 'Manage attributes', 'edit.addAttribute': 'Add Attribute', 'edit.photoOptional': 'Photo (optional)',
+  'attr.amount': 'Amount', 'attr.description': 'Description', 'attr.none': 'No content', 'node.located': 'Located in:',
+  'row.modified': 'last modified {when}', 'menu.open': 'Open', 'menu.cancel': 'Cancel', 'menu.more': 'More actions for {name}',
+  'sort.title': 'Sort Elements', 'sort.name': 'Name', 'sort.name.h': 'Sort alphabetically by name', 'sort.added': 'Creation Date', 'sort.added.h': 'Sort by creation date of the element', 'sort.modified': 'Last Modified', 'sort.modified.h': 'Sort by last modification date of the element', 'sort.seen': 'Last Seen', 'sort.seen.h': 'Things you have not checked on for longest come first', 'sort.az': 'A to Z', 'sort.za': 'Z to A', 'sort.new': 'Newest first', 'sort.old': 'Oldest first', 'sort.apply': 'Apply',
+  'top.scan': 'Scan a QR label', 'top.help': 'How Boxy works', 'top.reminders': 'Reminders', 'top.account': 'Account and settings', 'home.content': 'My places', 'search.top': 'Search for names',
+  'rem.title': 'Reminders', 'rem.empty': 'Nothing to remember right now. Lent things and things about to expire show up here.', 'rem.lent': 'Lent out', 'rem.expiring': 'Expiring or expired',
   'view.list': 'List', 'view.detailed': 'Details', 'view.compact': 'Compact', 'view.grid': 'Thumbnails', 'view.cards': 'Cards', 'view.tree': 'Tree',
   'lent.title': 'Lent out', 'lent.to': 'Lent to {who}', 'lent.out': 'Lent out', 'lent.since': '{when}', 'lent.back': 'Got it back', 'lent.ask': 'Ask for it back',
   'lent.who': 'Who has it?', 'lent.save': 'Mark as lent', 'lent.empty': 'Nothing is lent out.', 'lent.due': 'Due {date}', 'lent.overdue': 'Overdue',

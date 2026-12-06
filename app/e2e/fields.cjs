@@ -32,8 +32,8 @@ fs.writeFileSync(seedPath, JSON.stringify({ format: 'findnow-inventory', version
 
   // define a Number field "Value" on the Attic
   await page.getByText('Attic').first().click(); await settle();
-  await page.getByText('Edit', { exact: true }).last().click(); await settle();
-  await page.getByText(/Add custom fields/).last().click(); await settle();
+  await page.getByLabel('Edit', { exact: true }).last().click(); await settle();
+  await page.getByText(/Add Attribute/).last().click(); await settle();
   await page.getByLabel('Field name').fill('Value');
   await page.getByText('Number', { exact: true }).last().click();
   await page.getByText('Add Field', { exact: true }).last().click();
@@ -45,7 +45,7 @@ fs.writeFileSync(seedPath, JSON.stringify({ format: 'findnow-inventory', version
   // set values on each box
   for (const [name, val] of [['Box One', '42'], ['Box Two', '7']]) {
     await page.getByText(name).last().click(); await settle();
-    await page.getByText('Edit', { exact: true }).last().click(); await settle();
+    await page.getByLabel('Edit', { exact: true }).last().click(); await settle();
     await page.getByLabel('Value', { exact: true }).last().fill(val);
     await page.getByText('Save', { exact: true }).last().click(); await settle();
     ok(await page.getByText(val, { exact: true }).last().isVisible(), `${name} shows Value ${val} on its page`);

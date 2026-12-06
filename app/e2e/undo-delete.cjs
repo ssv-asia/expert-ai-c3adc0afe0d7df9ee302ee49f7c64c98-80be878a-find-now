@@ -27,7 +27,7 @@ fs.writeFileSync(seedPath, JSON.stringify({ format: 'findnow-inventory', version
   await page.waitForTimeout(900);
   await page.getByText('Box One').last().click({ force: true });
   await page.waitForTimeout(900);
-  await page.getByText('Delete', { exact: true }).last().click();
+  await page.getByLabel('Delete', { exact: true }).last().click();
   await page.getByText(/Deleted “Box One”/).waitFor({ timeout: 10000 });
   ok(true, 'toast shown after delete (no confirm for a leaf)');
   await page.getByText('Undo', { exact: true }).last().click();

@@ -14,7 +14,7 @@ const ok = (c, m) => { console.log(c ? 'PASS' : 'FAIL', m); if (!c) process.exit
   ok(/Storage 13/.test(await body()) && /Items 31/.test(await body()), 'demo library loaded: 4 areas, 13 storage, 31 items');
   ok(/Home Office/.test(await body()) && /Kitchen/.test(await body()), 'home shows the areas');
 
-  const search = page.getByPlaceholder('Search places, boxes, items');
+  const search = page.getByPlaceholder('Search your inventory');
   const t0 = Date.now();
   await search.fill('dji');
   await page.getByText('Camera Gear').first().waitFor({ timeout: 3000 });

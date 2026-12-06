@@ -41,5 +41,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingBottom: 12,
   },
-  title: { fontFamily: Fonts.serif, fontSize: 44, lineHeight: 50, fontWeight: '400', letterSpacing: -0.5 },
+  title: { fontFamily: Fonts.serif, fontSize: 44, lineHeight: 50, fontWeight: '700', letterSpacing: -0.5 },
 });

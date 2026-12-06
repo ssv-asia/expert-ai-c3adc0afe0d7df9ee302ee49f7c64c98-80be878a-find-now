@@ -36,7 +36,7 @@ fs.writeFileSync(seedPath, JSON.stringify({ format: 'findnow-inventory', version
   await page.getByLabel('Storage', { exact: false }).first().click().catch(() => {});
   await page.getByText(/^Storage/).first().click();
   await page.getByText('Tool Box').first().click();
-  await page.getByText('Edit', { exact: true }).last().click();
+  await page.getByLabel('Edit', { exact: true }).last().click();
   await page.waitForTimeout(800); await page.getByLabel('Red', { exact: true }).last().click({ force: true });
   await page.getByLabel('Code name').fill('tools 1');
   await page.getByText('Save', { exact: true }).last().click();
