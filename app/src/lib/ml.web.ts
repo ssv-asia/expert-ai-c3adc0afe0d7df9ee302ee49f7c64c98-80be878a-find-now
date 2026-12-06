@@ -548,11 +548,11 @@ export async function composeCutout(work: CutoutWork): Promise<string | null> {
   const encode = (type: string, q?: number) => new Promise<Blob | null>((resolve) => outC.toBlob((b) => resolve(b), type, q));
   // WebP keeps transparency at a fraction of the size; browsers without WebP encoding fall back to the reduced-colour PNG.
   let png: Blob | null = null;
-  for (const q of [0.8, 0.65, 0.5]) {
+  for (const q of [0.6, 0.45, 0.3]) {
     const w = await encode('image/webp', q);
     if (!w || w.type !== 'image/webp') break;
     png = w;
-    if (w.size <= 60_000) break;
+    if (w.size <= 14_000) break;
   }
   png ??= await encode('image/png');
   if (!png) throw new Error('Could not encode the cut-out');
