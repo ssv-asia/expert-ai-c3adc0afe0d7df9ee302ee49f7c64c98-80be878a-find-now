@@ -1,5 +1,6 @@
 // The sharper cut-out model switches itself off after a crash, and the Settings switch controls it.
 const { chromium } = require('playwright');
+const { openFold } = require('./fold.cjs');
 const ok = (c, m) => { console.log(c ? 'PASS' : 'FAIL', m); if (!c) process.exitCode = 1; };
 (async () => {
   const b = await chromium.launch();
@@ -10,6 +11,7 @@ const ok = (c, m) => { console.log(c ? 'PASS' : 'FAIL', m); if (!c) process.exit
   await page.goto('http://localhost:4173/');
   await page.getByText('Take a photo to begin').waitFor({ timeout: 60000 });
   await page.getByRole('tab', { name: /Settings/ }).click();
+  await openFold(page, 'On-device smart features');
   await page.getByText('Sharper cut-outs', { exact: true }).waitFor({ timeout: 10000 });
   ok(true, 'Settings shows "Sharper cut-outs"');
   const sw = page.getByRole('switch').nth(2);
