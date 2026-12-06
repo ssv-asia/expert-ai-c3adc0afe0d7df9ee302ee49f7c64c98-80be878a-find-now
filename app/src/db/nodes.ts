@@ -234,7 +234,8 @@ export async function moveNode(id: string, newParentId: string | null) {
 }
 
 /** Soft-delete a node and its whole subtree. */
-export async function deleteNode(id: string) {
+/** Soft-deletes the item and everything inside it. Returns the ids so the deletion can be undone. */
+export async function deleteNode(id: string): Promise<string[]> {
   const db = await getDb();
   const ids = await subtreeIds(id);
   const now = Date.now();
@@ -242,6 +243,17 @@ export async function deleteNode(id: string) {
     for (const nid of ids) {
       await db.runAsync('UPDATE nodes SET deleted_at = ?, updated_at = ? WHERE id = ?', [now, now, nid]);
     }
+  });
+  notifyDataChanged();
+  return ids;
+}
+
+/** Brings back what deleteNode removed. */
+export async function restoreNodes(ids: string[]) {
+  const db = await getDb();
+  const now = Date.now();
+  await db.withTransactionAsync(async () => {
+    for (const nid of ids) await db.runAsync('UPDATE nodes SET deleted_at = NULL, updated_at = ? WHERE id = ?', [now, nid]);
   });
   notifyDataChanged();
 }
