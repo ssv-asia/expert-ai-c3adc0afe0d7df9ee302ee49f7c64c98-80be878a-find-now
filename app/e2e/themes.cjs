@@ -34,6 +34,13 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) failed+
     ok(errors.length === 0, 'no page errors ' + errors.join('|'));
     await ctx.close();
   }
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'pa-IN' });
+    const page = await ctx.newPage();
+    await page.goto(url + '/settings');
+    await page.getByText('ਦਿੱਖ', { exact: true }).first().waitFor({ timeout: 30000 }).then(() => ok(true, 'Punjabi phone: the new Settings sections are in Punjabi'), () => ok(false, 'Punjabi phone: the new Settings sections are in Punjabi'));
+    await ctx.close();
+  }
   await browser.close();
   if (failed) { console.log(failed + ' failed'); process.exit(1); }
 })().catch((e) => { console.error(e); process.exit(1); });
