@@ -61,9 +61,9 @@ function toBlob(canvas: HTMLCanvasElement, quality: number): Promise<Blob> {
   );
 }
 
-export async function savePhoto(sourceUri: string, maxEdge = 1600): Promise<string> {
+export async function savePhoto(sourceUri: string, maxEdge = 1280): Promise<string> {
   const bmp = await decode(sourceUri);
-  const blob = await toBlob(drawScaled(bmp, maxEdge), 0.8);
+  const blob = await toBlob(drawScaled(bmp, maxEdge), 0.75);
   bmp.close?.();
   const rel = newRel();
   await idbPut('photos', rel, blob);
