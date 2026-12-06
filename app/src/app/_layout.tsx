@@ -3,11 +3,11 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useTheme } from '@/hooks/use-theme';
 
 import { DesktopSidebar } from '@/components/desktop-sidebar';
 import { useLayout } from '@/lib/layout';
 import { GestureRoot } from '@/components/gesture-root';
-import { Colors } from '@/constants/theme';
 import { getDb } from '@/db';
 import { DialogHost } from '@/lib/dialog';
 import { ToastHost } from '@/lib/toast';
@@ -19,7 +19,7 @@ import { prefetchSmartFeatures } from '@/lib/prefetch';
 
 export default function RootLayout() {
   const scheme = useColorScheme();
-  const colors = Colors[scheme];
+  const colors = useTheme();
   const [ready, setReady] = useState(false);
   const { wide } = useLayout();
 

@@ -5,6 +5,7 @@ import { ScrollView, Text, TextInput, View } from 'react-native';
 import { SymbolView } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
 import { Button, SectionHeader } from '@/components/ui';
+import { Fold } from '@/components/fold';
 import { Radius } from '@/constants/theme';
 import { countNodes } from '@/db/nodes';
 import { useTheme } from '@/hooks/use-theme';
@@ -239,7 +240,7 @@ function SignedIn() {
         </>
       ) : (
         <>
-          <SectionHeader title="Share this library" />
+          <Fold id="acct-share" title="Share this library">
           <Card>
             <ThemedText themeColor="textSecondary">Anyone with this code can join your library after creating their own account. They see everything in it and can change it.</ThemedText>
             {lib?.role === 'owner' && lib.invite ? (
@@ -259,29 +260,28 @@ function SignedIn() {
                 {members.map((m, i) => <ThemedText key={i}>{m.name}{m.role === 'owner' ? ' · owner' : ''}</ThemedText>)}
               </View>
             ) : null}
-          </Card>
+          </Card></Fold>
 
-          <SectionHeader title="Join someone else's library" />
+          <Fold id="acct-join" title="Join someone else's library">
           <Card>
             <Field label="Code from the owner" value={code} onChangeText={(t) => setCode(t.toUpperCase())} placeholder="8 letters and numbers" autoCapitalize="characters" maxLength={8} />
             <Button title="Join library" kind="secondary" disabled={code.trim().length < 6 || busy} onPress={() => dialog('Join this library?', 'Its items are added to this device and yours are shared with it.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Join', onPress: () => run(async () => { await joinLibrary(code.trim()); setCode(''); }, 'Joined.') }])} />
             {lib?.role === 'member' ? <Button title="Leave this library" kind="danger" onPress={() => dialog('Leave this library?', 'Its items are removed from this device.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Leave', style: 'destructive', onPress: () => run(leaveLibrary) }])} /> : null}
-          </Card>
+          </Card></Fold>
 
         </>
       )}
 
       {msg ? <ThemedText style={{ marginHorizontal: 16, color: theme.textSecondary }} accessibilityLiveRegion="polite">{msg}</ThemedText> : null}
 
-      {!user.demo ? <SectionHeader title="Session" /> : null}
-      {!user.demo ? <Card>
+      {!user.demo ? <Fold id="acct-session" title="Session"><Card>
         {!user.demo ? (
           <Button title="Sign out" kind="secondary" onPress={() => dialog('Sign out?', 'Your library stays on this device. It just stops syncing.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Sign out', onPress: () => run(async () => { await signOut(); router.back(); }) }])} />
         ) : null}
         {!user.demo ? (
           <Button title="Delete account and online data" kind="danger" onPress={() => dialog('Delete your account?', 'Your account, the library you own and its photos are permanently removed from our servers. Your data on this device stays.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => run(async () => { await deleteAccount(); router.back(); }) }])} />
         ) : null}
-      </Card> : null}
+      </Card></Fold> : null}
     </>
   );
 }

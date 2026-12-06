@@ -1,15 +1,17 @@
 import { useMemo } from 'react';
 
 import { Colors } from '@/constants/theme';
+import { THEMES } from '@/constants/themes';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { APP_COLORS, usePrefs } from '@/lib/prefs';
 
-/** The colour palette for the current light/dark mode, with the person's chosen app colour applied. */
+/** The colour palette for the current light/dark mode, the chosen colour theme and the chosen accent colour. */
 export function useTheme() {
-  const scheme = useColorScheme();
-  const mode = scheme === 'dark' ? 'dark' : 'light';
-  const { appColor } = usePrefs();
-  const base = Colors[mode];
+  const mode = useColorScheme();
+  const { appColor, theme } = usePrefs();
   const hex = APP_COLORS[appColor] ?? null;
-  return useMemo(() => (hex ? { ...base, accent: hex, onAccent: '#FFFFFF', accentSoft: hex + '22' } : base), [base, hex]);
+  return useMemo(() => {
+    const base = { ...Colors[mode], ...(THEMES[theme]?.[mode] ?? {}) };
+    return hex ? { ...base, accent: hex, onAccent: '#FFFFFF', accentSoft: hex + '22' } : base;
+  }, [mode, theme, hex]);
 }

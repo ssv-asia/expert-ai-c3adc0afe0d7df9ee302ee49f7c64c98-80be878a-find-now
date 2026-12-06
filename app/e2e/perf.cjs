@@ -1,5 +1,6 @@
 // "Instant" with a big library: import 4,000 entries, then time typing into search and switching filters.
 const { chromium } = require('playwright');
+const { openFold } = require('./fold.cjs');
 const fs = require('fs'), os = require('os'), path = require('path');
 const ok = (c, m) => { console.log(c ? 'PASS' : 'FAIL', m); if (!c) process.exitCode = 1; };
 const N_ROOMS = 8, N_BOXES = 40, N_ITEMS = 12; // 8 + 8*40 + 8*40*12 = 4,168
@@ -23,7 +24,7 @@ fs.writeFileSync(file, JSON.stringify({ format: 'findnow-inventory', version: 1,
   await page.getByText('Take a photo to begin').waitFor({ timeout: 60000 });
   await page.getByText('Settings', { exact: true }).first().click();
   const t0 = Date.now();
-  const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.getByText('Restore or import').click()]);
+  const [fc] = await Promise.all([page.waitForEvent('filechooser'), (async () => { await openFold(page, 'Backup & share'); await page.getByText('Restore or import').click(); })()]);
   await fc.setFiles(file);
   await page.getByText(/Imported \d+ entries/).last().waitFor({ timeout: 280000 });
   console.log(`   imported ${nodes.length} entries in ${((Date.now() - t0) / 1000).toFixed(1)} s`);

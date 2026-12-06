@@ -4,7 +4,7 @@ import { Text, TextInput, View } from 'react-native';
 
 import { SymbolView } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
-import { Chip, PressableScale, SectionHeader } from '@/components/ui';
+import { Chip, PressableScale } from '@/components/ui';
 import { describeEvent, getMeId, lendNode, listEvents, listPeople, markSeen, returnNode, setExpiry, setStatus } from '@/db/activity';
 import { useT } from '@/lib/i18n';
 import { useQuery } from '@/db';
@@ -45,8 +45,7 @@ export function TrackingSection({ node }: { node: NodeRow }) {
 
   return (
     <View>
-      <SectionHeader title="Tracking" />
-      <View style={{ paddingHorizontal: 16, gap: 14 }}>
+      <View style={{ paddingHorizontal: 16, gap: 14, paddingTop: 8 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <View style={{ flex: 1 }}>
             <ThemedText type="smallBold">

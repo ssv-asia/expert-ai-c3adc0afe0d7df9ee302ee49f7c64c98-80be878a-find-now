@@ -18,9 +18,9 @@ export const APP_COLORS: Record<string, string | null> = {
 
 export type Appearance = 'dark' | 'light' | 'system';
 export type SortKey = 'name' | 'added' | 'modified' | 'seen';
-type Prefs = { view: ViewMode; appColor: string; appearance: Appearance; searchPos: 'bottom' | 'top'; sortKey: SortKey; sortRev: boolean };
+type Prefs = { view: ViewMode; appColor: string; theme: string; appearance: Appearance; searchPos: 'bottom' | 'top'; sortKey: SortKey; sortRev: boolean };
 const KEY = 'boxy.prefs';
-const DEFAULTS: Prefs = { view: 'list', appColor: 'ink', appearance: 'dark', searchPos: 'bottom', sortKey: 'name', sortRev: false };
+const DEFAULTS: Prefs = { view: 'list', appColor: 'ink', theme: 'classic', appearance: 'system', searchPos: 'bottom', sortKey: 'name', sortRev: false };
 
 function load(): Prefs {
   try {

@@ -1,5 +1,6 @@
 // Boxy features: view modes, colour + code name, lending shown on the main screen, QR deep link, desktop sidebar.
 const { chromium } = require('playwright');
+const { openFold } = require('./fold.cjs');
 const fs = require('fs'), os = require('os'), path = require('path');
 const url = 'http://localhost:4173/';
 const ok = (c, m) => { console.log(c ? 'PASS' : 'FAIL', m); if (!c) process.exitCode = 1; };
@@ -19,7 +20,7 @@ fs.writeFileSync(seedPath, JSON.stringify({ format: 'findnow-inventory', version
   await page.getByText('Take a photo to begin').waitFor({ timeout: 30000 });
   ok(await page.title() === 'Boxy', 'the app is called Boxy');
   await page.getByText('Settings', { exact: true }).first().click();
-  const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.getByText('Restore or import').click()]);
+  const [fc] = await Promise.all([page.waitForEvent('filechooser'), (async () => { await openFold(page, 'Backup & share'); await page.getByText('Restore or import').click(); })()]);
   await fc.setFiles(seedPath);
   await page.getByText(/Imported 3/).last().waitFor({ timeout: 15000 });
   await page.getByText('OK', { exact: true }).last().click();

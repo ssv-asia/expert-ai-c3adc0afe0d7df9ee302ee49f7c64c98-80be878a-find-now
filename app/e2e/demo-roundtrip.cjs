@@ -1,5 +1,6 @@
 // The demo library survives a backup/restore: cut-outs, status, expiry and last seen come back.
 const { chromium } = require('playwright');
+const { openFold } = require('./fold.cjs');
 const { unzipSync, strFromU8 } = require('fflate');
 const fs = require('fs'), os = require('os'), path = require('path');
 const ok = (c, m) => { console.log(c ? 'PASS' : 'FAIL', m); if (!c) process.exitCode = 1; };
@@ -13,7 +14,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'findnow-demo-rt-'));
   await page.goto('http://localhost:4173/?demo=1');
   await page.getByText(/^Areas 4/).waitFor({ timeout: 90000 });
   await page.getByText('Settings', { exact: true }).first().click();
-  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByText('Back up everything').click()]);
+  const [dl] = await Promise.all([page.waitForEvent('download'), (async () => { await openFold(page, 'Backup & share'); await page.getByText('Back up everything').click(); })()]);
   const zipPath = path.join(tmp, dl.suggestedFilename()); await dl.saveAs(zipPath);
   await page.getByText('OK', { exact: true }).last().click();
   const files = unzipSync(new Uint8Array(fs.readFileSync(zipPath)));
@@ -23,11 +24,12 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'findnow-demo-rt-'));
   ok(cut.every((n) => files[n][0] === 0x89 && files[n][1] === 0x50), 'cut-outs are real PNG files');
   ok(inv.nodes.some((n) => n.status === 'lent') && inv.nodes.some((n) => n.expires_at), 'status and expiry are in inventory.json');
 
+  await openFold(page, 'Library');
   await page.getByText('Delete all data').click();
   await page.getByText('Delete All', { exact: true }).click();
   await page.getByText('All data removed.').waitFor({ timeout: 10000 });
   await page.getByText('OK', { exact: true }).last().click();
-  const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.getByText('Restore or import').click()]);
+  const [fc] = await Promise.all([page.waitForEvent('filechooser'), (async () => { await openFold(page, 'Backup & share'); await page.getByText('Restore or import').click(); })()]);
   await fc.setFiles(zipPath);
   await page.getByText(/Imported \d+ entries/).last().waitFor({ timeout: 30000 });
   await page.getByText('OK', { exact: true }).last().click();
