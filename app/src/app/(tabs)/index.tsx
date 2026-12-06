@@ -13,6 +13,7 @@ import { usePrefs } from '@/lib/prefs';
 import { ViewSwitcher } from '@/components/view-switcher';
 import { GroupLabel, RadioRow, Sheet, SquareButton, WideButton } from '@/components/sheet';
 import { useAccount } from '@/lib/account-hook';
+import { FilterSheet, type Filters } from '@/components/filter-sheet';
 import { setPref, type SortKey } from '@/lib/prefs';
 import { OutlineResults } from '@/components/outline';
 import { ThemedText } from '@/components/themed-text';
@@ -61,10 +62,14 @@ export default function HomeScreen() {
     router.push('/onboarding');
   }, [ready, inv.list.length]);
   const [query, setQuery] = useState('');
-  const [chosenView, setView] = useState<ViewFilter | null>(null);
+  const [filters, setFilters] = useState<Filters>({ view: null, tag: null, color: null, status: null });
+  const chosenView = filters.view;
+  const setView = (v: ViewFilter | null) => setFilters((c) => ({ ...c, view: v }));
   const sort = prefs.sortKey;
   const [sortOpen, setSortOpen] = useState(false);
-  const [expiringOnly, setExpiringOnly] = useState(false);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const expiringOnly = filters.status === 'expiring';
+  const setExpiringOnly = (f: (x: boolean) => boolean) => setFilters((c) => ({ ...c, status: f(c.status === 'expiring') ? 'expiring' : null }));
   // Big libraries: draw the first screens of tiles at once and more as you scroll, so filters stay instant.
   const PAGE = 48;
   const [shownFor, setShownFor] = useState({ key: '', n: PAGE });
@@ -92,12 +97,15 @@ export default function HomeScreen() {
 
   const nodes = useMemo(() => {
     let list = inv.list.filter((n) => matchesView(n, view));
-    if (expiringOnly) list = list.filter((n) => expiryState(n, now));
+    if (filters.status === 'expiring') list = list.filter((n) => expiryState(n, now));
+    if (filters.status === 'lent') list = list.filter((n) => n.status === 'lent');
+    if (filters.tag) list = list.filter((n) => n.tags.includes(filters.tag!));
+    if (filters.color) list = list.filter((n) => n.color === filters.color);
     const sorted = sortNodes(list, expiringOnly ? 'expiry' : sort);
     return prefs.sortRev && !expiringOnly ? sorted.reverse() : sorted;
-  }, [inv, view, sort, prefs.sortRev, expiringOnly, now]);
+  }, [inv, view, sort, prefs.sortRev, expiringOnly, filters, now]);
 
-  const listKey = `${view}|${sort}|${prefs.sortRev}|${expiringOnly}|${inv.loadedAt}`;
+  const listKey = `${view}|${sort}|${prefs.sortRev}|${filters.status}|${filters.tag}|${filters.color}|${inv.loadedAt}`;
   const shown = shownFor.key === listKey ? shownFor.n : PAGE;
   const visible = useMemo(() => nodes.slice(0, shown), [nodes, shown]);
   const onScroll = (e: { nativeEvent: { contentOffset: { y: number }; contentSize: { height: number }; layoutMeasurement: { height: number } } }) => {
@@ -116,12 +124,14 @@ export default function HomeScreen() {
     return null;
   };
 
+  const tagList = useMemo(() => { const m = new Map<string, number>(); for (const n of inv.list) for (const g of n.tags) m.set(g, (m.get(g) ?? 0) + 1); return [...m].map(([tag, count]) => ({ tag, count })).sort((a, b) => a.tag.localeCompare(b.tag)); }, [inv]);
+  const activeFilters = (filters.tag ? 1 : 0) + (filters.color ? 1 : 0) + (filters.status ? 1 : 0);
   const acct = useAccount();
   const initials = ((acct.user as { name?: string; email?: string } | null)?.name || (acct.user as { email?: string } | null)?.email || '·').trim().split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || '·';
   const reminders = useMemo(() => lentList(inv).length + inv.list.filter((n) => expiryState(n, now)).length, [inv, now]);
   const bottomSearch = !wide && prefs.searchPos === 'bottom';
   const searchRow = (
-    <SearchRow query={query} setQuery={setQuery} placeholder={t('home.search')} onSort={() => setSortOpen(true)} onAdd={() => showAddMenu(null, null)} sortLabel={t('sort.title')} addLabel="Add" />
+    <SearchRow query={query} setQuery={setQuery} placeholder={t('home.search')} onSort={() => setSortOpen(true)} onAdd={() => showAddMenu(null, null)} onFilter={() => setFilterOpen(true)} filterLabel={t('filter.open')} filterCount={activeFilters} sortLabel={t('sort.title')} addLabel="Add" />
   );
 
   return (
@@ -149,6 +159,9 @@ export default function HomeScreen() {
               <Chip key={v} label={`${t(VIEW_KEY[v])} ${counts[v]}`} selected={view === v} onPress={() => setView(chosenView === v && v !== 'all' ? null : v)} />
             ))}
             {expiringCount > 0 ? <Chip label={`Expiring ${expiringCount}`} selected={expiringOnly} onPress={() => setExpiringOnly((x) => !x)} /> : null}
+            {filters.status === 'lent' ? <Chip label={t('filter.lent')} selected onRemove={() => setFilters((c) => ({ ...c, status: null }))} /> : null}
+            {filters.tag ? <Chip label={`#${filters.tag}`} selected onRemove={() => setFilters((c) => ({ ...c, tag: null }))} /> : null}
+            {filters.color ? <Chip label={t('color.' + filters.color)} selected onRemove={() => setFilters((c) => ({ ...c, color: null }))} /> : null}
           </ScrollView>
         ) : null}
       </View>
@@ -198,6 +211,7 @@ export default function HomeScreen() {
       {bottomSearch ? (
         <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingBottom: insets.bottom + 12, paddingTop: 14, paddingHorizontal: 16, backgroundColor: theme.background + 'EE' }}>{searchRow}</View>
       ) : null}
+      <FilterSheet visible={filterOpen} onClose={() => setFilterOpen(false)} value={filters} onChange={setFilters} tags={tagList} counts={counts} />
       <SortSheet visible={sortOpen} onClose={() => setSortOpen(false)} />
     </View>
   );
@@ -239,7 +253,7 @@ function LentStrip({ inv, now }: { inv: Inventory; now: number }) {
   );
 }
 
-function SearchRow({ query, setQuery, placeholder, onSort, onAdd, sortLabel, addLabel }: { query: string; setQuery: (s: string) => void; placeholder: string; onSort: () => void; onAdd: () => void; sortLabel: string; addLabel: string }) {
+function SearchRow({ query, setQuery, placeholder, onSort, onAdd, onFilter, filterLabel, filterCount, sortLabel, addLabel }: { query: string; setQuery: (s: string) => void; placeholder: string; onSort: () => void; onAdd: () => void; onFilter: () => void; filterLabel: string; filterCount: number; sortLabel: string; addLabel: string }) {
   const theme = useTheme();
   const searching = query.trim().length > 0;
   return (
@@ -263,6 +277,10 @@ function SearchRow({ query, setQuery, placeholder, onSort, onAdd, sortLabel, add
             <SymbolView name="xmark.circle.fill" size={18} tintColor={theme.textSecondary} />
           </PressableScale>
         ) : null}
+        <PressableScale onPress={onFilter} accessibilityLabel={filterLabel} hitSlop={8}>
+          <SymbolView name="line.3.horizontal.decrease" size={22} tintColor={filterCount ? '#F08A00' : theme.textSecondary} />
+          {filterCount ? <View style={{ position: 'absolute', top: -6, right: -8, minWidth: 16, height: 16, borderRadius: 8, backgroundColor: '#F08A00', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>{filterCount}</Text></View> : null}
+        </PressableScale>
       </View>
       <SquareButton icon="plus.app" label={addLabel} onPress={onAdd} />
     </View>
