@@ -1,3 +1,4 @@
+import { useT } from '@/lib/i18n';
 import { Image } from 'expo-image';
 import { pickPhoto } from '@/lib/pick-photo';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
@@ -19,6 +20,7 @@ import { dialog } from '@/lib/dialog';
 type Params = { id?: string; parentId?: string; parentKind?: string };
 
 export default function EditScreen() {
+  const t = useT();
   const { id, parentId: pid, parentKind: pk } = useLocalSearchParams<Params>();
   const editing = !!id;
   const theme = useTheme();
@@ -135,12 +137,12 @@ export default function EditScreen() {
           title: editing ? 'Edit' : 'New',
           headerLeft: () => (
             <PressableScale onPress={() => router.back()}>
-              <Text style={{ color: theme.accent, fontSize: 17 }}>Cancel</Text>
+              <Text style={{ color: theme.accent, fontSize: 17 }}>{t('common.cancel')}</Text>
             </PressableScale>
           ),
           headerRight: () => (
             <PressableScale onPress={save} disabled={saving}>
-              <Text style={{ color: theme.accent, fontSize: 17, fontWeight: '700' }}>Save</Text>
+              <Text style={{ color: theme.accent, fontSize: 17, fontWeight: '700' }}>{t('common.save')}</Text>
             </PressableScale>
           ),
         }}
@@ -165,15 +167,15 @@ export default function EditScreen() {
               )}
             </View>
             <View style={{ flexDirection: 'row', gap: 10 }}>
-              <Chip label="Take Photo" onPress={() => pick('camera')} />
-              <Chip label="Library" onPress={() => pick('library')} />
-              {photo ? <Chip label="Remove" onPress={() => setPhoto(null)} /> : null}
+              <Chip label={t('add.photo')} onPress={() => pick('camera')} />
+              <Chip label={t('edit.library')} onPress={() => pick('library')} />
+              {photo ? <Chip label={t('edit.remove')} onPress={() => setPhoto(null)} /> : null}
             </View>
           </View>
 
           <View style={{ gap: 6 }}>
             <ThemedText type="smallBold" themeColor="textSecondary">NAME</ThemedText>
-            <TextInput value={name} onChangeText={setName} placeholder="Name" placeholderTextColor={theme.textSecondary} style={inputStyle} />
+            <TextInput value={name} onChangeText={setName} placeholder={t('edit.name')} placeholderTextColor={theme.textSecondary} style={inputStyle} />
           </View>
 
           <View style={{ gap: 8 }}>
@@ -238,7 +240,7 @@ export default function EditScreen() {
             />
           </View>
 
-          <Button title="Save" icon="checkmark" onPress={save} disabled={saving} />
+          <Button title={t('common.save')} icon="checkmark" onPress={save} disabled={saving} />
         </ScrollView>
       </KeyboardAvoidingView>
     </>
