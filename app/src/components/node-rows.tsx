@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { SymbolView } from '@/components/icon';
 import { KindIcon, PressableScale } from '@/components/ui';
@@ -16,7 +16,7 @@ import { usePhotoUri } from '@/lib/photos';
 import { timeAgo } from '@/lib/time';
 import { dialog } from '@/lib/dialog';
 import { toast } from '@/lib/toast';
-import { deleteNode, restoreNodes } from '@/db/nodes';
+import { deleteNode, restoreNodes, updateNode } from '@/db/nodes';
 
 const LENT = '#F08A00';
 
@@ -80,10 +80,11 @@ export function useCountsText() {
 type Mode = 'list' | 'detailed' | 'compact';
 
 /** The "…" menu on a row: the things you do most, one tap away (also the quick way to manage things on a computer). */
-export function nodeMenu(node: InvNode, t: (k: string, v?: Record<string, string | number>) => string) {
+export function nodeMenu(node: InvNode, t: (k: string, v?: Record<string, string | number>) => string, onRename?: () => void) {
   const name = node.name || 'Untitled';
   dialog(name, undefined, [
     { text: t('menu.open'), onPress: () => openNode(node.id) },
+    ...(onRename ? [{ text: t('menu.rename'), onPress: onRename }] : []),
     { text: t('node.edit'), onPress: () => router.push({ pathname: '/edit', params: { id: node.id } }) },
     { text: t('node.move'), onPress: () => router.push({ pathname: '/move', params: { id: node.id } }) },
     { text: t('node.label'), onPress: () => router.push({ pathname: '/label', params: { id: node.id } }) },
@@ -103,6 +104,14 @@ export function nodeMenu(node: InvNode, t: (k: string, v?: Record<string, string
 export function NodeRowView({ node, inv, mode, now, last }: { node: InvNode; inv: Inventory; mode: Mode; now: number; last?: boolean }) {
   const theme = useTheme();
   const t = useT();
+  const [renaming, setRenaming] = React.useState(false);
+  const [draft, setDraft] = React.useState('');
+  const startRename = () => { setDraft(node.name); setRenaming(true); };
+  const finishRename = (save: boolean) => {
+    setRenaming(false);
+    const v = draft.trim();
+    if (save && v && v !== node.name) updateNode(node.id, { name: v });
+  };
   const flagFor = useFlag();
   const countsText = useCountsText();
   const flag = flagFor(node, now);
@@ -120,7 +129,21 @@ export function NodeRowView({ node, inv, mode, now, last }: { node: InvNode; inv
         <SmallThumb node={node} size={size} />
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <ThemedText numberOfLines={1} style={{ fontSize: mode === 'compact' ? 16 : 18, lineHeight: 23, fontWeight: '700', flexShrink: 1 }}>{node.name || 'Untitled'}</ThemedText>
+            {renaming ? (
+              <TextInput
+                value={draft}
+                onChangeText={setDraft}
+                autoFocus
+                selectTextOnFocus
+                onSubmitEditing={() => finishRename(true)}
+                onBlur={() => finishRename(true)}
+                onKeyPress={(e: any) => { if (e.nativeEvent?.key === 'Escape') finishRename(false); }}
+                accessibilityLabel={t('menu.rename')}
+                style={{ flex: 1, minWidth: 0, color: theme.text, fontSize: mode === 'compact' ? 16 : 18, fontWeight: '700', paddingVertical: 2, paddingHorizontal: 8, borderRadius: 8, backgroundColor: theme.backgroundSelected, outlineStyle: 'none' } as any}
+              />
+            ) : (
+              <ThemedText numberOfLines={1} style={{ fontSize: mode === 'compact' ? 16 : 18, lineHeight: 23, fontWeight: '700', flexShrink: 1 }}>{node.name || 'Untitled'}</ThemedText>
+            )}
             <CodeBadge node={node} />
           </View>
           {mode !== 'compact' ? (
@@ -146,7 +169,7 @@ export function NodeRowView({ node, inv, mode, now, last }: { node: InvNode; inv
         {mode === 'compact' && counts ? <ThemedText themeColor="textSecondary" style={{ fontSize: 13 }} numberOfLines={1}>{counts}</ThemedText> : null}
       </PressableScale>
       {node.kind !== 'item' ? <SymbolView name="shippingbox" size={22} tintColor={theme.textSecondary} /> : null}
-      <PressableScale onPress={() => nodeMenu(node, t)} accessibilityLabel={t('menu.more', { name: node.name || 'Untitled' })} hitSlop={8} style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}>
+      <PressableScale onPress={() => nodeMenu(node, t, () => setTimeout(startRename, 220))} accessibilityLabel={t('menu.more', { name: node.name || 'Untitled' })} hitSlop={8} style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}>
         <SymbolView name="ellipsis" size={20} tintColor={theme.text} />
       </PressableScale>
     </View>

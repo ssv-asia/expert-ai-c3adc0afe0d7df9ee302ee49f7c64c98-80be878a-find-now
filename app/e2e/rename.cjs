@@ -1,0 +1,33 @@
+// Rename a row in place from its "…" menu.
+const { chromium } = require('playwright');
+const url = process.env.APP_URL || 'http://localhost:4173';
+let failed = 0;
+const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) failed++; };
+(async () => {
+  const browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(url + '/?demo=1');
+  await page.getByText('Garage', { exact: true }).first().waitFor({ timeout: 30000 });
+  await page.getByLabel('More actions for Garage').click();
+  await page.getByText('Rename', { exact: true }).last().click();
+  const box = page.getByLabel('Rename', { exact: true });
+  await box.waitFor();
+  await box.fill('Workshop');
+  await box.press('Enter');
+  await page.getByText('Workshop', { exact: true }).first().waitFor({ timeout: 5000 });
+  ok(true, 'the menu renames a row in place');
+  ok((await page.getByText('Garage', { exact: true }).count()) === 0 || !(await page.getByText('Garage', { exact: true }).first().isVisible().catch(() => false)), 'the old name is gone from the list');
+  await page.getByLabel('More actions for Workshop').click();
+  await page.getByText('Rename', { exact: true }).last().click();
+  const box2 = page.getByLabel('Rename', { exact: true });
+  await box2.waitFor();
+  await box2.fill('Garage');
+  await box2.press('Enter');
+  await page.getByText('Garage', { exact: true }).first().waitFor({ timeout: 5000 });
+  ok(true, 'and back again');
+  ok(errors.length === 0, 'no page errors ' + errors.join('|'));
+  await browser.close();
+  if (failed) process.exit(1);
+})().catch((e) => { console.error(e); process.exit(1); });
