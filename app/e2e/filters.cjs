@@ -1,0 +1,31 @@
+// Search Filters sheet: filter by tag, by status (lent), clear them again.
+const { chromium } = require('playwright');
+const url = process.env.APP_URL || 'http://localhost:4173';
+let failed = 0;
+const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) failed++; };
+(async () => {
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(url + '/?demo=1');
+  await page.getByText('Garage', { exact: true }).first().waitFor({ timeout: 30000 });
+  await page.getByText('All 48').click();
+  await page.waitForTimeout(400);
+  await page.getByLabel('Filters', { exact: true }).click();
+  await page.getByText('Search Filters').waitFor();
+  ok(await page.getByText('Tag filter').isVisible() && await page.getByText('Colour filter').isVisible() && await page.getByText('Type filter').isVisible(), 'the sheet lists the filters');
+  await page.getByText('Status filter').click();
+  await page.getByText('Lent out', { exact: true }).last().click();
+  await page.waitForTimeout(600);
+  ok(await page.getByText('Cordless Drill').first().isVisible(), 'the lent filter shows the lent drill');
+  ok((await page.getByText('Kitchen', { exact: true }).count()) === 0, 'and hides everything else');
+  await page.getByLabel('Filters', { exact: true }).click();
+  await page.getByText('Clear all filters').click();
+  await page.waitForTimeout(500);
+  ok((await page.getByText('Garage', { exact: true }).count()) > 0 || (await page.getByText('Kitchen', { exact: true }).count()) > 0, 'clearing brings the list back');
+  ok(errors.length === 0, 'no page errors ' + errors.join('|'));
+  await browser.close();
+  if (failed) process.exit(1);
+})().catch((e) => { console.error(e); process.exit(1); });
