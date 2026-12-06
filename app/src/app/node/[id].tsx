@@ -6,6 +6,11 @@ import { ScrollView, Text, View } from 'react-native';
 
 import { FloatingBar } from '@/components/floating-bar';
 import { NodeGrid, openNode } from '@/components/node-views';
+import { NodeRowList, SmallGrid } from '@/components/node-rows';
+import { TreeView } from '@/components/tree-view';
+import { ViewSwitcher } from '@/components/view-switcher';
+import { usePrefs } from '@/lib/prefs';
+import { useInventory } from '@/lib/inventory';
 import { TrackingSection } from '@/components/tracking';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Chip, EmptyState, KindIcon, PressableScale, SectionHeader, SortButton, type SortMode } from '@/components/ui';
@@ -23,7 +28,7 @@ import { useT } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
 import { makeCutoutNow, removeCutout } from '@/lib/cutout-job';
 import { localMlSupported } from '@/lib/ml';
-import { timeAgo } from '@/lib/time';
+import { timeAgo, useNow } from '@/lib/time';
 
 function Action({ icon, label, onPress, danger }: { icon: SFSymbol; label: string; onPress: () => void; danger?: boolean }) {
   const theme = useTheme();
@@ -47,6 +52,9 @@ function Action({ icon, label, onPress, danger }: { icon: SFSymbol; label: strin
 
 export default function NodeDetail() {
   const t = useT();
+  const prefs = usePrefs();
+  const { inv, ready: invReady } = useInventory();
+  const now = useNow();
   const { id } = useLocalSearchParams<{ id: string }>();
   const theme = useTheme();
   const { data: node } = useQuery(() => getNode(id), [id]);
@@ -223,7 +231,7 @@ export default function NodeDetail() {
 
         <SectionHeader
           title={allChildren && allChildren.length > 0 ? `Inside · ${allChildren.length}` : 'Inside'}
-          right={allChildren && allChildren.length > 1 ? <SortButton value={sort} onChange={setSort} extra={sortExtra} /> : undefined}
+          right={allChildren && allChildren.length > 1 ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><ViewSwitcher mode={prefs.view} /><SortButton value={sort} onChange={setSort} extra={sortExtra} /></View> : undefined}
         />
         {childTags && childTags.length > 0 ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 16, paddingBottom: 14 }}>
@@ -241,9 +249,14 @@ export default function NodeDetail() {
           <View style={{ paddingHorizontal: 16 }}>
             <ThemedText themeColor="textSecondary">Nothing with that tag here.</ThemedText>
           </View>
-        ) : (
-          <NodeGrid nodes={children} />
-        )}
+        ) : (() => {
+          const kids = invReady ? children.map((c) => inv.byId.get(c.id)).filter((x): x is NonNullable<typeof x> => !!x) : [];
+          if (!kids.length) return <NodeGrid nodes={children} />;
+          if (prefs.view === 'cards') return <NodeGrid nodes={children} />;
+          if (prefs.view === 'grid') return <SmallGrid nodes={kids} inv={inv} now={now} />;
+          if (prefs.view === 'tree') return <TreeView inv={inv} now={now} rootId={node.id} />;
+          return <NodeRowList nodes={kids} inv={inv} mode={prefs.view} now={now} />;
+        })()}
       </ScrollView>
       <FloatingBar
         parentId={node.id}

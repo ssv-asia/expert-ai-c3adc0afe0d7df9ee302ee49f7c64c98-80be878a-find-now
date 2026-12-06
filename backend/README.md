@@ -1,4 +1,4 @@
-# Find Now API
+# Boxy API
 
 Accounts, sync and photo storage for the web app. One Cloudflare Worker (`worker.js`) with a D1 database and an R2 bucket. No email is sent and no third-party service is used.
 

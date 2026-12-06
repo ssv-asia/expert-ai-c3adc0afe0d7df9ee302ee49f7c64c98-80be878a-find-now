@@ -5,7 +5,8 @@ import { Text, TextInput, View } from 'react-native';
 import { SymbolView } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
 import { Chip, PressableScale, SectionHeader } from '@/components/ui';
-import { describeEvent, getMeId, listEvents, listPeople, markSeen, setExpiry, setStatus } from '@/db/activity';
+import { describeEvent, getMeId, lendNode, listEvents, listPeople, markSeen, returnNode, setExpiry, setStatus } from '@/db/activity';
+import { useT } from '@/lib/i18n';
 import { useQuery } from '@/db';
 import { NODE_STATUSES, STATUS_LABEL, type NodeRow, type NodeStatus } from '@/db/types';
 import { useTheme } from '@/hooks/use-theme';
@@ -23,6 +24,10 @@ function parseDate(s: string): number | null {
 /** "Last seen", status (here / lent / moved / expired / gone), expiry date and a history of changes. */
 export function TrackingSection({ node }: { node: NodeRow }) {
   const theme = useTheme();
+  const t = useT();
+  const [lending, setLending] = useState(false);
+  const [who, setWho] = useState('');
+  const [due, setDue] = useState<number | null>(null);
   const { data: people } = useQuery(() => listPeople(), []);
   const { data: events } = useQuery(() => listEvents(node.id, 12), [node.id]);
   const [editExpiry, setEditExpiry] = useState(false);
@@ -60,11 +65,44 @@ export function TrackingSection({ node }: { node: NodeRow }) {
           </PressableScale>
         </View>
 
+        {node.status === 'lent' ? (
+          <View style={{ borderRadius: 14, backgroundColor: '#F08A0018', borderWidth: 1, borderColor: '#F08A0055', padding: 12, gap: 10 }}>
+            <ThemedText type="smallBold" style={{ color: '#C26E00' }}>
+              {node.lent_to ? t('lent.to', { who: node.lent_to }) : t('lent.out')}{node.lent_at ? ` · ${timeAgo(node.lent_at)}` : ''}
+            </ThemedText>
+            {node.lent_due ? <ThemedText themeColor="textSecondary" type="small" style={node.lent_due < now ? { color: theme.danger } : undefined}>{node.lent_due < now ? t('lent.overdue') + ' · ' : ''}{t('lent.due', { date: new Date(node.lent_due).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) })}</ThemedText> : null}
+            <PressableScale onPress={() => { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}); returnNode(node.id); }} accessibilityLabel={t('lent.back')} style={{ backgroundColor: theme.accent, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ color: theme.onAccent, fontWeight: '700', fontSize: 16 }}>{t('lent.back')}</Text>
+            </PressableScale>
+          </View>
+        ) : null}
+
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {NODE_STATUSES.map((s: NodeStatus) => (
-            <Chip key={s} label={STATUS_LABEL[s]} selected={node.status === s} onPress={() => (node.status === s ? undefined : setStatus(node.id, s))} />
+            <Chip key={s} label={s === 'lent' && node.status !== 'lent' ? t('lent.out') + '…' : STATUS_LABEL[s]} selected={node.status === s}
+              onPress={() => (node.status === s ? undefined : s === 'lent' ? setLending((v) => !v) : setStatus(node.id, s))} />
           ))}
         </View>
+        {lending && node.status !== 'lent' ? (
+          <View style={{ gap: 10 }}>
+            <TextInput value={who} onChangeText={setWho} placeholder={t('lent.who')} placeholderTextColor={theme.textSecondary} accessibilityLabel={t('lent.who')} autoFocus
+              style={{ height: 46, borderRadius: 12, paddingHorizontal: 12, fontSize: 16, color: theme.text, backgroundColor: theme.backgroundSelected, outlineStyle: 'none' } as any} />
+            {people && people.length ? (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {people.map((p) => <Chip key={p.id} label={p.name} selected={who === p.name} onPress={() => setWho(p.name)} />)}
+              </View>
+            ) : null}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {[['+1 week', 7], ['+2 weeks', 14], ['+1 month', 30]].map(([l, d]) => (
+                <Chip key={l as string} label={l as string} dashed selected={due != null && Math.abs(due - (now + (d as number) * DAY)) < DAY} onPress={() => setDue(now + (d as number) * DAY)} />
+              ))}
+              {due ? <Chip label="Clear" dashed onPress={() => setDue(null)} /> : null}
+            </View>
+            <PressableScale onPress={() => { lendNode(node.id, who, due); setLending(false); setWho(''); setDue(null); }} accessibilityLabel={t('lent.save')} style={{ backgroundColor: theme.accent, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ color: theme.onAccent, fontWeight: '700', fontSize: 16 }}>{t('lent.save')}</Text>
+            </PressableScale>
+          </View>
+        ) : null}
 
         <View style={{ gap: 8 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>

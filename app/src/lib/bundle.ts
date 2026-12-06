@@ -6,13 +6,13 @@ import { pickFileBytes, shareBinaryFile } from './files';
 import { readPhotoBase64, writePhotoFromBase64 } from './photos';
 import { setLastBackup } from './settings';
 
-const README = `Find Now backup
+const README = `Boxy backup
 ================
 inventory.json   Your places, boxes and items as plain text (JSON). Open it in any text editor.
 photos/<id>.jpg  Your photos as ordinary image files. Each node's "photo" field points at one.
 photos/<id>-cutout.png  The background-removed picture of an item, where there is one.
 
-Import this file back through Find Now > Settings > Import. Nothing here needs Find Now to be readable.
+Import this file back through Boxy > Settings > Import. Nothing here needs Boxy to be readable.
 `;
 
 /**
@@ -58,7 +58,7 @@ export async function importBackupFile(parentId: string | null): Promise<number>
 
   const entries = unzipSync(f.bytes);
   const inv = entries['inventory.json'];
-  if (!inv) throw new Error('This zip has no inventory.json, so it is not a Find Now backup.');
+  if (!inv) throw new Error('This zip has no inventory.json, so it is not a Boxy backup.');
   let data: ExportFile;
   try {
     data = JSON.parse(strFromU8(inv)) as ExportFile;

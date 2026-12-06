@@ -38,7 +38,7 @@ const tokenFor = async (email) => { const s = await post('/auth/start', { email 
   // --- seed the demo account the way production is seeded: export from a device that has the demo loaded ---
   const seeder = await newDevice(browser, 'seeder');
   await seeder.goto(APP + '&demo=1');
-  await seeder.getByText('Find Now', { exact: true }).first().waitFor({ timeout: 60000 });
+  await seeder.getByText('Boxy', { exact: true }).first().waitFor({ timeout: 60000 });
   await waitFor(async () => (await nodes(seeder)).length >= 40, 60000);
   const dump = await seeder.evaluate(() => window.__seed.export());
   ok(dump.records.length > 50 && dump.photos.length > 30, `export has ${dump.records.length} records and ${dump.photos.length} photos`);

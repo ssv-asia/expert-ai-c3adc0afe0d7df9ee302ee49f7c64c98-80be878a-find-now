@@ -1,4 +1,5 @@
 import { useT } from '@/lib/i18n';
+import { useLayout } from '@/lib/layout';
 import { Tabs } from 'expo-router';
 import React from 'react';
 
@@ -14,8 +15,10 @@ const icon = (name: SFSymbol) =>
 export default function TabsLayoutWeb() {
   const t = useT();
   const theme = useTheme();
+  const { wide } = useLayout();
   return (
     <Tabs
+      tabBar={wide ? () => null : undefined}
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: theme.accent,

@@ -46,7 +46,7 @@ export default function AccountScreen() {
       {!accountSupported ? (
         <Card>
           <ThemedText type="subtitle">Accounts are on the web app</ThemedText>
-          <ThemedText themeColor="textSecondary">Open Find Now in your browser to sign in and sync. The app on this device keeps working on its own.</ThemedText>
+          <ThemedText themeColor="textSecondary">Open Boxy in your browser to sign in and sync. The app on this device keeps working on its own.</ThemedText>
         </Card>
       ) : acct.user ? <SignedIn /> : <SignedOut />}
     </ScrollView>
@@ -165,7 +165,7 @@ function SignedOut() {
       <SectionHeader title="Just looking?" />
       <Card>
         <ThemedText themeColor="textSecondary">
-          Open a read-only demo account, {DEMO_EMAIL}, to see Find Now the way a long-time user does: four areas, boxes, items, history and people.
+          Open a read-only demo account, {DEMO_EMAIL}, to see Boxy the way a long-time user does: four areas, boxes, items, history and people.
         </ThemedText>
         <Button title="Open the demo library" kind="secondary" icon="sparkles" onPress={demo} disabled={busy} />
         <ThemedText type="small" themeColor="textSecondary">

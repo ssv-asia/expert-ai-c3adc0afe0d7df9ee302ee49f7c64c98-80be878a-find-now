@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import React from 'react';
-import { ActivityIndicator, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { KindIcon, PressableScale } from '@/components/ui';
 import { ThemedText } from '@/components/themed-text';
@@ -10,6 +10,7 @@ import type { NodeRow, NodeWithCount } from '@/db/types';
 import { useTheme } from '@/hooks/use-theme';
 import { useCutoutBusy } from '@/lib/cutout-busy';
 import { usePhotoUri } from '@/lib/photos';
+import { useLayout } from '@/lib/layout';
 
 export const GRID_GAP = 14;
 export const GRID_PADDING = 16;
@@ -90,9 +91,8 @@ export function NodeTile({ node, width, aspect = 1, subtitle, flag }: { node: No
 
 /** Two- or three-column masonry: tiles keep their own picture's proportions. */
 export function NodeGrid<T extends NodeWithCount>({ nodes, subtitleFor, flagFor }: { nodes: T[]; subtitleFor?: (n: T) => string | undefined; flagFor?: (n: T) => string | null }) {
-  const { width: screen } = useWindowDimensions();
-  const columns = screen >= 700 ? 3 : 2;
-  const avail = Math.min(screen, 640);
+  const { content: avail } = useLayout();
+  const columns = avail >= 900 ? 4 : avail >= 600 ? 3 : 2;
   const tileW = (avail - GRID_PADDING * 2 - GRID_GAP * (columns - 1)) / columns;
   const cols: T[][] = Array.from({ length: columns }, () => []);
   nodes.forEach((n, i) => cols[i % columns].push(n));

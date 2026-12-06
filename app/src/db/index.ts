@@ -101,6 +101,13 @@ const MIGRATIONS: string[] = [
     cutout_rev TEXT
   );
   `,
+  // v6: colour label, lent-to tracking (who has it, since when, when it is due back)
+  `
+  ALTER TABLE nodes ADD COLUMN color TEXT;
+  ALTER TABLE nodes ADD COLUMN lent_to TEXT;
+  ALTER TABLE nodes ADD COLUMN lent_at INTEGER;
+  ALTER TABLE nodes ADD COLUMN lent_due INTEGER;
+  `,
 ];
 
 async function migrate(db: Db) {

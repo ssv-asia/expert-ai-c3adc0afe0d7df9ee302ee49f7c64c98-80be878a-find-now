@@ -38,7 +38,7 @@ export default function ScanScreen() {
     const id = parseNodeQr(data);
     if (!id) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
-      dialog('Not a Find Now label', 'This QR code was not made by Find Now.', [
+      dialog('Not a Boxy label', 'This QR code was not made by Boxy.', [
         { text: 'OK', onPress: () => (busy.current = false) },
       ]);
       return;
@@ -96,7 +96,7 @@ export default function ScanScreen() {
         />
       ) : null}
       <View style={styles.overlay} pointerEvents="box-none">
-        <ThemedText style={styles.hint}>Point at a Find Now QR label</ThemedText>
+        <ThemedText style={styles.hint}>Point at a Boxy QR label</ThemedText>
         <View style={styles.frame} />
         <Button
           title={torch ? 'Light Off' : 'Light On'}

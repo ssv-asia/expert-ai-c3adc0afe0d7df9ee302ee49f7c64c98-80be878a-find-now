@@ -6,10 +6,34 @@ import * as Crypto from 'expo-crypto';
 import { addPerson, listPeople, setMeId } from '@/db/activity';
 import { getDb, notifyDataChanged } from '@/db';
 import { createNode, wipeAll } from '@/db/nodes';
-import { saveBlobPhoto } from './photos';
+import { deletePhotoFile, saveBlobPhoto } from './photos';
 import { setLastBackup } from './settings';
 
 export const demoSupported = true;
+const DEMO_KEY = 'findnow.demoIds';
+function readDemoIds(): { nodes: string[]; people: string[] } | null {
+  try { return JSON.parse(localStorage.getItem(DEMO_KEY) ?? 'null'); } catch { return null; }
+}
+export function hasLocalDemo() { return !!readDemoIds(); }
+
+/** Remove only what the demo loader added (the user's own entries stay), so demo items never mix into a real account. */
+export async function purgeDemoData(): Promise<void> {
+  const ids = readDemoIds();
+  if (!ids) return;
+  const db = await getDb();
+  for (const id of ids.nodes) {
+    const row = await db.getFirstAsync<{ photo_uri: string | null; cutout_uri: string | null }>('SELECT photo_uri, cutout_uri FROM nodes WHERE id = ?', [id]);
+    if (row) { deletePhotoFile(row.photo_uri); deletePhotoFile(row.cutout_uri); }
+    await db.runAsync('DELETE FROM tags WHERE node_id = ?', [id]);
+    await db.runAsync('DELETE FROM events WHERE node_id = ?', [id]);
+    await db.runAsync('DELETE FROM field_values WHERE node_id = ?', [id]);
+    await db.runAsync('DELETE FROM nodes WHERE id = ?', [id]);
+  }
+  for (const id of ids.people) await db.runAsync('DELETE FROM people WHERE id = ?', [id]);
+  try { localStorage.removeItem(DEMO_KEY); } catch { /* ignore */ }
+  setMeId(null);
+  notifyDataChanged();
+}
 const BASE = (process.env.EXPO_BASE_URL ?? '').replace(/\/$/, '');
 const DAY = 86400000;
 
@@ -33,6 +57,7 @@ async function fetchImage(slug: string, kind: string): Promise<string | null> {
 export async function loadDemo(): Promise<void> {
   const specs: Spec[] = await (await fetch(`${BASE}/demo/demo.json`)).json();
   await wipeAll();
+  try { localStorage.removeItem(DEMO_KEY); } catch { /* ignore */ }
   const db = await getDb();
   const people = [await addPerson('Alex'), await addPerson('Sam'), await addPerson('Priya')];
   setMeId(people[0].id);
@@ -75,6 +100,7 @@ export async function loadDemo(): Promise<void> {
     await ev('seen', seen, seenBy);
     i++;
   }
+  try { localStorage.setItem(DEMO_KEY, JSON.stringify({ nodes: [...ids.values()], people: people.map((p) => p.id) })); } catch { /* ignore */ }
   await setLastBackup(Date.now());
   notifyDataChanged();
 }

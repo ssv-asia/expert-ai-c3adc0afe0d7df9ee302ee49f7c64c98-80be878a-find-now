@@ -36,6 +36,11 @@ type ExportNode = {
   status?: string;
   last_seen_at?: number | null;
   expires_at?: number | null;
+  code?: string | null;
+  color?: string | null;
+  lent_to?: string | null;
+  lent_at?: number | null;
+  lent_due?: number | null;
 };
 
 export type ExportNode_ = ExportNode;
@@ -55,7 +60,7 @@ async function tagsByNode(): Promise<Map<string, string[]>> {
 }
 
 function safeName(s: string) {
-  return (s || 'Find Now').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').slice(0, 40) || 'Find-Now';
+  return (s || 'Boxy').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').slice(0, 40) || 'Find-Now';
 }
 
 const writeAndShare = shareTextFile;
@@ -86,6 +91,11 @@ export async function collectExport(rootId: string | null): Promise<{ title: str
     status: n.status,
     last_seen_at: n.last_seen_at,
     expires_at: n.expires_at,
+    code: n.code,
+    color: n.color,
+    lent_to: n.lent_to,
+    lent_at: n.lent_at,
+    lent_due: n.lent_due,
     tags: tags.get(n.id) ?? [],
   }));
   const defs = rootId === null ? await listAllFields() : await listFieldsForNode(rootId);
@@ -181,7 +191,7 @@ export async function applyImport(
   photoFor: (n: ExportNode) => Promise<string | null>,
   cutoutFor?: (n: ExportNode) => Promise<string | null>,
 ): Promise<number> {
-  if (data.format !== FORMAT || !Array.isArray(data.nodes)) throw new Error('That is not a Find Now inventory file.');
+  if (data.format !== FORMAT || !Array.isArray(data.nodes)) throw new Error('That is not a Boxy inventory file.');
 
   const idMap = new Map<string, string>();
   for (const n of data.nodes) idMap.set(n.id, Crypto.randomUUID());
@@ -217,14 +227,19 @@ export async function applyImport(
     );
     // Keep the tracking state and original dates from the backup.
     const db0 = await getDb();
-    await db0.runAsync('UPDATE nodes SET status = ?, last_seen_at = ?, expires_at = ?, created_at = ?, updated_at = ? WHERE id = ?', [
+    await db0.runAsync('UPDATE nodes SET status = ?, last_seen_at = ?, expires_at = ?, created_at = ?, updated_at = ?, color = ?, lent_to = ?, lent_at = ?, lent_due = ? WHERE id = ?', [
       ['active', 'lent', 'moved', 'expired', 'gone'].includes(n.status ?? '') ? n.status! : 'active',
       n.last_seen_at ?? n.updated_at ?? n.created_at,
       n.expires_at ?? null,
       n.created_at,
       n.updated_at ?? n.created_at,
+      n.color ?? null,
+      n.lent_to ?? null,
+      n.lent_at ?? null,
+      n.lent_due ?? null,
       idMap.get(n.id)!,
     ]);
+    if (n.code) await db0.runAsync('UPDATE nodes SET code = ? WHERE id = ?', [n.code, idMap.get(n.id)!]);
     added += 1;
   }
   // Typed fields: find or create each field inside the place the node now lives in.

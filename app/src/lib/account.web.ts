@@ -6,6 +6,7 @@
 //    "changed here", so it is pushed with a new version stamp. The server keeps the newest stamp (last write wins).
 //  - Pull asks for everything after the last sequence number we saw and applies what differs from our state.
 //  - Photos are separate files in R2, named by a random revision that travels inside the node record.
+import { purgeDemoData } from './demo.web';
 import { addPerson, listPeople, setMeId } from '@/db/activity';
 import { getDb, notifyDataChanged, subscribeData } from '@/db';
 import { deleteNode, getAllNodes, updateNode, wipeAll } from '@/db/nodes';
@@ -88,7 +89,7 @@ async function api<T = any>(method: string, path: string, body?: unknown, opts: 
     return (ct.includes('json') ? await res.json() : await res.blob()) as T;
   } catch (e) {
     if (e instanceof ApiError) throw e;
-    throw new ApiError(0, 'Could not reach Find Now online. Check your connection; your data is safe on this device.');
+    throw new ApiError(0, 'Could not reach Boxy online. Check your connection; your data is safe on this device.');
   } finally {
     clearTimeout(timer);
   }
@@ -132,6 +133,7 @@ const canonNode = (o: any) => ({
   id: o.id, parent_id: o.parent_id ?? null, kind: o.kind, name: o.name ?? '', notes: o.notes ?? null, qty: o.qty ?? 1, sort: o.sort ?? 0,
   created_at: o.created_at, updated_at: o.updated_at, deleted_at: o.deleted_at ?? null, code: o.code ?? null, status: o.status ?? 'active',
   last_seen_at: o.last_seen_at ?? null, last_seen_by: o.last_seen_by ?? null, expires_at: o.expires_at ?? null,
+  color: o.color ?? null, lent_to: o.lent_to ?? null, lent_at: o.lent_at ?? null, lent_due: o.lent_due ?? null,
   tags: [...(o.tags ?? [])].sort(), fields: sortedObj(o.fields ?? {}), photo_rev: o.photo_rev ?? null, cutout_rev: o.cutout_rev ?? null,
 });
 const canonPerson = (o: any) => ({ id: o.id, name: o.name, color: o.color, created_at: o.created_at });
@@ -321,9 +323,9 @@ async function applyBatch(libId: string, recs: { key: string; deleted: number; d
         if (row?.photo_uri && row.photo_uri !== photoUri) stale.push(row.photo_uri);
         if (row?.cutout_uri && row.cutout_uri !== cutoutUri) stale.push(row.cutout_uri);
         await db.runAsync(
-          `INSERT OR REPLACE INTO nodes(id, parent_id, kind, name, notes, photo_uri, cutout_uri, qty, sort, created_at, updated_at, deleted_at, code, status, last_seen_at, last_seen_by, expires_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          [d.id, d.parent_id, d.kind, d.name, d.notes, photoUri, cutoutUri, d.qty, d.sort, d.created_at, d.updated_at, d.deleted_at, d.code, d.status, d.last_seen_at, d.last_seen_by, d.expires_at],
+          `INSERT OR REPLACE INTO nodes(id, parent_id, kind, name, notes, photo_uri, cutout_uri, qty, sort, created_at, updated_at, deleted_at, code, status, last_seen_at, last_seen_by, expires_at, color, lent_to, lent_at, lent_due)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [d.id, d.parent_id, d.kind, d.name, d.notes, photoUri, cutoutUri, d.qty, d.sort, d.created_at, d.updated_at, d.deleted_at, d.code, d.status, d.last_seen_at, d.last_seen_by, d.expires_at, d.color ?? null, d.lent_to ?? null, d.lent_at ?? null, d.lent_due ?? null],
         );
         await db.runAsync('DELETE FROM tags WHERE node_id = ?', [id]);
         for (const t of d.tags) await db.runAsync('INSERT OR IGNORE INTO tags(node_id, tag) VALUES (?, ?)', [id, t]);
@@ -448,6 +450,9 @@ export async function finishSignIn(nonce: string, code: string) {
     await openDemoSession(res);
     return;
   }
+  // Demo material must never follow someone into a real account: drop a demo session's copy or the sample library.
+  if (state.user?.demo) { await wipeAll(); setMeId(null); await clearSyncMemory(); }
+  else await purgeDemoData();
   const lib = res.libraries.find((l) => l.role === 'owner') ?? res.libraries[0];
   await adopt(res, lib?.id ?? null);
   await firstSync(res.user.name);
