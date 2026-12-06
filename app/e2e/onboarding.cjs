@@ -55,5 +55,14 @@ const ok = (c, m) => { console.log(c ? 'PASS' : 'FAIL', m); if (!c) process.exit
   await page.getByText('الإعدادات').first().waitFor({ timeout: 20000 });
   ok(true, 'language choice persists across reload');
   ok(errors.length === 0, 'no page errors ' + errors.join('|'));
+  // Punjabi (and the other Canadian languages) are picked from the phone's language
+  const pa = await (await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'pa-IN' })).newPage();
+  await pa.goto(url + '?onboarding=1');
+  await pa.getByText('ਮੈਂ ਕਿੱਥੇ ਰੱਖਿਆ ਸੀ?').waitFor({ timeout: 30000 });
+  ok(true, 'Punjabi guide shows for a Punjabi phone');
+  const yue = await (await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'zh-HK' })).newPage();
+  await yue.goto(url + '?onboarding=1');
+  await yue.getByText('我放咗喺邊度?').waitFor({ timeout: 30000 });
+  ok(true, 'Cantonese (Traditional Chinese) guide shows for a Hong Kong phone');
   await browser.close();
 })();

@@ -12,13 +12,21 @@ function read(): string | null {
 function write(v: string) {
   try { globalThis.localStorage?.setItem(KEY, v); } catch { /* private mode */ }
 }
+/** Map a browser language tag (en-CA, zh-HK, fil-PH, pa-IN) to one of ours. */
+function match(tag: string): string | null {
+  const t = String(tag).toLowerCase();
+  if (/^zh-(hk|tw|mo|hant)/.test(t) || t === 'yue' || t.startsWith('yue-')) return 'zh-Hant';
+  if (t.startsWith('fil') || t.startsWith('tl')) return 'tl';
+  const base = t.split('-')[0];
+  return LANGS.find((l) => l.code.toLowerCase() === base)?.code ?? null;
+}
 function detect(): string {
   const saved = read();
   if (saved && LANGS.some((l) => l.code === saved)) return saved;
   const prefs: string[] = (globalThis.navigator?.languages as string[] | undefined) ?? [globalThis.navigator?.language ?? 'en'];
   for (const p of prefs) {
-    const code = String(p).toLowerCase().split('-')[0];
-    if (LANGS.some((l) => l.code === code)) return code;
+    const m = match(p);
+    if (m) return m;
   }
   return 'en';
 }
