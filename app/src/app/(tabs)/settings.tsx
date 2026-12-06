@@ -160,8 +160,8 @@ export default function SettingsScreen() {
           <Group>
             <Row
               icon="sparkles"
-              title="Names and cut-outs"
-              subtitle="Names items from the photo, privately on this device. Nothing is uploaded. About 25 MB the first time."
+              title={t('s.names')}
+              subtitle={t('s.namesSub')}
               right={
                 <Switch
                   trackColor={{ true: theme.accent, false: theme.backgroundSelected }}
@@ -176,8 +176,8 @@ export default function SettingsScreen() {
             />
             <Row
               icon="scissors"
-              title="Cut out new photos automatically"
-              subtitle="Removes the background of each new photo. You can always touch up or undo it later."
+              title={t('s.auto')}
+              subtitle={t('s.autoSub')}
               right={
                 <Switch
                   trackColor={{ true: theme.accent, false: theme.backgroundSelected }}
@@ -192,8 +192,8 @@ export default function SettingsScreen() {
             />
             <Row
               icon="scissors"
-              title="Sharper cut-outs"
-              subtitle="Cleaner edges on thin parts. About 48 MB once, needs a recent phone. Turns itself off if memory runs out."
+              title={t('s.sharp')}
+              subtitle={t('s.sharpSub')}
               right={
                 <Switch
                   trackColor={{ true: theme.accent, false: theme.backgroundSelected }}
@@ -247,7 +247,7 @@ export default function SettingsScreen() {
 
       {activity && activity.length > 0 ? (
         <>
-          <SectionHeader title="Recent activity" />
+          <SectionHeader title={t('s.activity')} />
           <Group>
             {activity.map((e) => (
               <Row key={e.id} icon="clock" title={e.name || 'Untitled'} subtitle={`${describeEvent(e, people ?? [])} · ${timeAgo(e.at)}`} onPress={() => openNode(e.node_id)} />
@@ -256,11 +256,11 @@ export default function SettingsScreen() {
         </>
       ) : null}
 
-      <SectionHeader title="Backup & share" />
+      <SectionHeader title={t('s.backupHdr')} />
       <Group>
         <Row
           icon="square.and.arrow.down"
-          title="Back up everything"
+          title={t('s.backup')}
           subtitle={
             lastBackup
               ? `Zip with photos as real files. Last backup ${new Date(lastBackup).toLocaleDateString()}.`
@@ -276,20 +276,20 @@ export default function SettingsScreen() {
         />
         <Row
           icon="square.and.arrow.up"
-          title="Export as text (JSON)"
-          subtitle="Readable text, photos embedded. Good for tools and diffs."
+          title={t('s.json')}
+          subtitle={t('s.jsonSub')}
           onPress={() => run('Export', async () => `Exported ${await shareInventoryJson(null, true)} items.`)}
         />
         <Row
           icon="tablecells"
-          title="Export as spreadsheet (CSV)"
-          subtitle="Opens in Numbers, Excel or Sheets"
+          title={t('s.csv')}
+          subtitle={t('s.csvSub')}
           onPress={() => run('Export', async () => `Exported ${await shareInventoryCsv(null)} rows.`)}
         />
         <Row
           icon="arrow.down.to.line"
-          title="Restore or import"
-          subtitle="Pick a backup zip or a JSON file. Adds to what you have."
+          title={t('s.restore')}
+          subtitle={t('s.restoreSub')}
           onPress={() =>
             run('Import', async () => {
               const n = await importBackupFile(null);
@@ -299,19 +299,19 @@ export default function SettingsScreen() {
         />
         <Row
           icon="qrcode"
-          title="Print QR labels for all boxes"
-          subtitle="Stickers that open the right box when scanned"
+          title={t('s.labels')}
+          subtitle={t('s.labelsSub')}
           onPress={() => router.push({ pathname: '/label', params: { id: 'all' } })}
         />
       </Group>
 
       {install === 'prompt' || install === 'ios' ? (
         <>
-          <SectionHeader title="Install" />
+          <SectionHeader title={t('s.install')} />
           <Group>
             <Row
               icon="square.and.arrow.down"
-              title="Add Find Now to your Home Screen"
+              title={t('s.addHome')}
               subtitle={install === 'ios' ? 'Opens full screen like an app, and Safari keeps your data safe. Tap for the steps.' : 'Opens full screen like an app and works offline.'}
               onPress={() =>
                 install === 'ios'
@@ -325,7 +325,7 @@ export default function SettingsScreen() {
 
       {persisted !== null ? (
         <>
-          <SectionHeader title="Storage" />
+          <SectionHeader title={t('s.storage')} />
           <Group>
             <Row
               icon="shippingbox"
@@ -342,12 +342,12 @@ export default function SettingsScreen() {
 
       {demoSupported && !acct.user ? (
         <>
-          <SectionHeader title="Try it full" />
+          <SectionHeader title={t('s.tryFull')} />
           <Group>
             <Row
               icon="sparkles"
-              title="Load the demo library"
-              subtitle="See the app filled in, like a long-time user's. Replaces what is here, so back up first."
+              title={t('s.loadDemo')}
+              subtitle={t('s.loadDemoSub')}
               onPress={() =>
                 dialog('Replace your library with the demo?', 'Everything currently in Find Now on this device will be removed.', [
                   { text: 'Cancel', style: 'cancel' },
@@ -359,12 +359,12 @@ export default function SettingsScreen() {
         </>
       ) : null}
 
-      <SectionHeader title="Library" />
+      <SectionHeader title={t('s.library')} />
       <Group>
-        <Row icon="shippingbox" title="Items in inventory" right={<ThemedText themeColor="textSecondary">{total ?? 0}</ThemedText>} />
+        <Row icon="shippingbox" title={t('s.items')} right={<ThemedText themeColor="textSecondary">{total ?? 0}</ThemedText>} />
         <Row
           icon="trash"
-          title="Delete all data"
+          title={t('s.wipe')}
           danger
           onPress={() =>
             dialog('Delete everything?', acct.user && !acct.user.demo ? 'This permanently removes all places, boxes, items and photos on this device and, because you are signed in, from your account and every device using it.' : 'This permanently removes all places, boxes, items and photos on this device.', [
