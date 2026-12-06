@@ -15,7 +15,7 @@ import { useQuery } from '@/db';
 import { useTheme } from '@/hooks/use-theme';
 import { exportBackupZip, importBackupFile } from '@/lib/bundle';
 import { shareInventoryCsv, shareInventoryJson } from '@/lib/exchange';
-import { getLastBackup, getLocalAi, getSharpCutouts, requestPersistentStorage, setLocalAi, setSharpCutouts } from '@/lib/settings';
+import { getAutoCutout, getLastBackup, getLocalAi, getSharpCutouts, requestPersistentStorage, setAutoCutout, setLocalAi, setSharpCutouts } from '@/lib/settings';
 import { dialog } from '@/lib/dialog';
 import { demoSupported, loadDemo } from '@/lib/demo';
 import { localMlSupported } from '@/lib/ml';
@@ -86,6 +86,7 @@ export default function SettingsScreen() {
   const [persisted, setPersisted] = useState<boolean | null>(null);
   const [localAi, setLocalAiState] = useState(true);
   const [sharp, setSharp] = useState(true);
+  const [autoCut, setAutoCut] = useState(true);
   const [personDraft, setPersonDraft] = useState('');
   const { data: people } = useQuery(() => listPeople(), []);
   const { data: activity } = useQuery(() => recentActivity(12), []);
@@ -102,6 +103,7 @@ export default function SettingsScreen() {
     getLastBackup().then(setLastBackupState);
     getLocalAi().then(setLocalAiState);
     getSharpCutouts().then(setSharp);
+    getAutoCutout().then(setAutoCut);
     requestPersistentStorage().then(setPersisted);
   }, []);
 
@@ -156,6 +158,22 @@ export default function SettingsScreen() {
                   onValueChange={(v) => {
                     setLocalAiState(v);
                     setLocalAi(v);
+                  }}
+                />
+              }
+            />
+            <Row
+              icon="scissors"
+              title="Cut out new photos automatically"
+              subtitle="Removes the background behind each new item. Always optional: open any item to cut out, touch up or go back to the original photo."
+              right={
+                <Switch
+                  trackColor={{ true: theme.accent, false: theme.backgroundSelected }}
+                  thumbColor={theme.onAccent === '#FFFFFF' ? '#FFFFFF' : '#000000'}
+                  value={autoCut}
+                  onValueChange={(v) => {
+                    setAutoCut(v);
+                    setAutoCutout(v);
                   }}
                 />
               }

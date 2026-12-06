@@ -47,3 +47,8 @@ export async function getSharpCutouts(): Promise<boolean> {
   return false;
 }
 export async function setSharpCutouts(_on: boolean) {}
+
+export async function getAutoCutout(): Promise<boolean> {
+  return false;
+}
+export async function setAutoCutout(_on: boolean) {}

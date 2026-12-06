@@ -26,3 +26,14 @@ export async function cropToBlob(_url: string, _box: { x: number; y: number; w: 
 }
 
 export function warmUpMl() {}
+
+export type CutoutWork = { photo: unknown; alpha: Uint8ClampedArray; W: number; H: number };
+export async function detectCutout(_photoRel: string, _quality: 'fast' | 'best' = 'best'): Promise<CutoutWork | null> {
+  return null;
+}
+export async function composeCutout(_work: CutoutWork): Promise<string | null> {
+  return null;
+}
+export async function loadCutoutWork(_photoRel: string, _cutoutRel: string): Promise<CutoutWork | null> {
+  return null;
+}

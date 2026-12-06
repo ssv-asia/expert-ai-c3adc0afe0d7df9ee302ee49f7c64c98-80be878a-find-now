@@ -8,6 +8,7 @@ import { autoCutout } from './cutout-job';
 import { saveBlobPhoto } from './photos';
 import { classifyTopK, cropToBlob, findObjects, localMlSupported, type Blob2, type Guess } from './ml';
 import { readText } from './ocr';
+import { applyCorrection } from './corrections';
 import { composeName } from './suggest';
 
 export type Analysis = {
@@ -15,6 +16,8 @@ export type Analysis = {
   /** 'detected' when the picture decided it, 'default' when we fell back to what usually goes in this spot. */
   kindSource: 'detected' | 'default';
   name: string | null;
+  /** What the models said before the person's earlier corrections were applied. */
+  suggested: string | null;
   tags: string[];
   /** Separate things found in the picture (only when there are 2 or more). */
   objects: Blob2[];
@@ -43,7 +46,7 @@ export function kindFromGuesses(guesses: Guess[]): NodeKind | null {
 
 export async function analyzePhoto(uri: string, parentKind: NodeKind | null): Promise<Analysis> {
   const fallback = defaultChildKind(parentKind);
-  if (!localMlSupported) return { kind: fallback, kindSource: 'default', name: null, tags: [], objects: [] };
+  if (!localMlSupported) return { kind: fallback, kindSource: 'default', name: null, suggested: null, tags: [], objects: [] };
   const [objectsR, textR] = await Promise.allSettled([findObjects(uri), readText(uri)]);
   const found = objectsR.status === 'fulfilled' ? objectsR.value : { blobs: [], coverage: 0 };
   // Name the main object by itself (cropped out of the clutter), not the whole scene.
@@ -70,7 +73,8 @@ export async function analyzePhoto(uri: string, parentKind: NodeKind | null): Pr
   return {
     kind: kind ?? fallback,
     kindSource: kind ? 'detected' : 'default',
-    name: composed?.name ?? null,
+    name: composed?.name ? applyCorrection(composed.name) : null,
+    suggested: composed?.name ?? null,
     tags: composed?.tags ?? [],
     objects: spread || (found.blobs.length >= 2 && kind === 'item') ? found.blobs.filter((b) => b.area / total >= 0.12) : [],
   };

@@ -12,7 +12,7 @@ const ok = (c, m) => { console.log(c ? 'PASS' : 'FAIL', m); if (!c) process.exit
   await page.getByRole('tab', { name: /Settings/ }).click();
   await page.getByText('Sharper cut-outs', { exact: true }).waitFor({ timeout: 10000 });
   ok(true, 'Settings shows "Sharper cut-outs"');
-  const sw = page.getByRole('switch').nth(1);
+  const sw = page.getByRole('switch').nth(2);
   ok(await sw.isChecked(), 'it is on by default');
   await sw.click();
   ok((await page.evaluate(() => localStorage.getItem('findnow.sharpCutouts'))) === 'off', 'switching it off is remembered');

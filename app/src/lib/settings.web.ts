@@ -103,3 +103,12 @@ export function endSharpRun() {
     // not critical
   }
 }
+
+const KEY_AUTO_CUT = 'findnow.autoCutout';
+/** Cut out new photos automatically (default on). Each item can still be cut out, refined or reverted by hand. */
+export async function getAutoCutout(): Promise<boolean> {
+  return get(KEY_AUTO_CUT) !== 'off';
+}
+export async function setAutoCutout(on: boolean) {
+  set(KEY_AUTO_CUT, on ? 'on' : 'off');
+}
