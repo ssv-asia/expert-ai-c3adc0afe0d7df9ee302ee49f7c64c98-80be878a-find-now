@@ -1,3 +1,4 @@
+import { APP } from './i18n-app';
 // UI strings per language. English is the source and the fallback for any missing key.
 export type Dict = Record<string, string>;
 
@@ -253,3 +254,5 @@ export const LANGS: { code: string; name: string; rtl?: boolean; dict: Dict }[] 
   { code: 'ja', name: '日本語', dict: ja },
   { code: 'id', name: 'Bahasa Indonesia', dict: id },
 ];
+
+for (const l of LANGS) Object.assign(l.dict, APP[l.code]);

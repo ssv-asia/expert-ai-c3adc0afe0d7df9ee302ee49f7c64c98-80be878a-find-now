@@ -19,6 +19,7 @@ import { showAddMenu } from '@/lib/add-menu';
 import { shareInventoryCsv, shareInventoryJson } from '@/lib/exchange';
 import { usePhotoUri } from '@/lib/photos';
 import { dialog } from '@/lib/dialog';
+import { useT } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
 import { makeCutoutNow, removeCutout } from '@/lib/cutout-job';
 import { localMlSupported } from '@/lib/ml';
@@ -45,6 +46,7 @@ function Action({ icon, label, onPress, danger }: { icon: SFSymbol; label: strin
 }
 
 export default function NodeDetail() {
+  const t = useT();
   const { id } = useLocalSearchParams<{ id: string }>();
   const theme = useTheme();
   const { data: node } = useQuery(() => getNode(id), [id]);
@@ -69,7 +71,7 @@ export default function NodeDetail() {
     const doDelete = async () => {
       const ids = await deleteNode(node.id);
       router.back();
-      toast(`Deleted “${name}”`, { label: 'Undo', onPress: () => restoreNodes(ids) });
+      toast(t('toast.deleted', { name }), { label: t('toast.undo'), onPress: () => restoreNodes(ids) });
     };
     // Something with things inside it asks first; a single item is removed at once and can be brought back.
     if (n > 0) {
@@ -80,7 +82,7 @@ export default function NodeDetail() {
     } else {
       doDelete();
     }
-  }, [node, allChildren]);
+  }, [node, allChildren, t]);
 
   const shareMenu = useCallback(() => {
     if (!node) return;
@@ -188,8 +190,8 @@ export default function NodeDetail() {
           {localMlSupported && node.photo_uri ? (
             node.cutout_uri ? (
               <>
-                <Action icon="pencil.tip" label="Refine" onPress={() => router.push({ pathname: '/cutout', params: { id: node.id } })} />
-                <Action icon="photo.badge.checkmark" label="Original" onPress={() => removeCutout(node.id, node.cutout_uri!)} />
+                <Action icon="pencil.tip" label={t('node.refine')} onPress={() => router.push({ pathname: '/cutout', params: { id: node.id } })} />
+                <Action icon="photo.badge.checkmark" label={t('node.original')} onPress={() => removeCutout(node.id, node.cutout_uri!)} />
               </>
             ) : (
               <Action
@@ -210,11 +212,11 @@ export default function NodeDetail() {
               />
             )
           ) : null}
-          <Action icon="pencil" label="Edit" onPress={() => router.push({ pathname: '/edit', params: { id: node.id } })} />
-          <Action icon="arrow.up.right.square" label="Move" onPress={() => router.push({ pathname: '/move', params: { id: node.id } })} />
-          <Action icon="qrcode" label="Label" onPress={() => router.push({ pathname: '/label', params: { id: node.id } })} />
-          <Action icon="square.and.arrow.up" label="Share" onPress={shareMenu} />
-          <Action icon="trash" label="Delete" danger onPress={confirmDelete} />
+          <Action icon="pencil" label={t('node.edit')} onPress={() => router.push({ pathname: '/edit', params: { id: node.id } })} />
+          <Action icon="arrow.up.right.square" label={t('node.move')} onPress={() => router.push({ pathname: '/move', params: { id: node.id } })} />
+          <Action icon="qrcode" label={t('node.label')} onPress={() => router.push({ pathname: '/label', params: { id: node.id } })} />
+          <Action icon="square.and.arrow.up" label={t('node.share')} onPress={shareMenu} />
+          <Action icon="trash" label={t('node.delete')} danger onPress={confirmDelete} />
         </View>
 
         <TrackingSection node={node} />
@@ -233,7 +235,7 @@ export default function NodeDetail() {
         {children === undefined ? null : children.length === 0 && !filterTag ? (
           <View style={{ paddingHorizontal: 16, gap: 12 }}>
             <ThemedText themeColor="textSecondary">Nothing inside yet.</ThemedText>
-            <Button title="Add Something Here" icon="camera" onPress={() => showAddMenu(node.id, node.kind)} />
+            <Button title={t('node.addHere')} icon="camera" onPress={() => showAddMenu(node.id, node.kind)} />
           </View>
         ) : children.length === 0 ? (
           <View style={{ paddingHorizontal: 16 }}>

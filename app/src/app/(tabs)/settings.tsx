@@ -136,7 +136,7 @@ export default function SettingsScreen() {
 
       {accountSupported ? (
         <>
-          <SectionHeader title="Account" />
+          <SectionHeader title={t('set.account')} />
           <Group>
             <Row
               icon="person"
@@ -156,7 +156,7 @@ export default function SettingsScreen() {
 
       {localMlSupported ? (
         <>
-          <SectionHeader title="On-device smart features" />
+          <SectionHeader title={t('set.smart')} />
           <Group>
             <Row
               icon="sparkles"
@@ -210,7 +210,7 @@ export default function SettingsScreen() {
         </>
       ) : null}
 
-      <SectionHeader title="People" />
+      <SectionHeader title={t('set.people')} />
       <Group>
         {(people ?? []).map((p) => (
           <Row
