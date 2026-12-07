@@ -146,7 +146,7 @@ function SignedOut() {
             <Field label="Your name (for a new account)" value={name} onChangeText={setName} placeholder="Shown next to what you check" autoCapitalize="words" autoComplete="name" onSubmitEditing={sendCode} />
           </>
         ) : (
-          <Field label="Six-digit code" value={code} onChangeText={(t) => { const v = t.replace(/[^0-9]/g, '').slice(0, 6); setCode(v); if (v.length === 6) verify(v); }} keyboardType="number-pad" autoComplete="one-time-code" placeholder="123456" maxLength={6} autoFocus onSubmitEditing={() => verify()} style={{ letterSpacing: 8, fontSize: 24, textAlign: 'center' }} />
+          <Field label="Six-digit code" value={code} onChangeText={(t) => { const v = t.replace(/[^0-9]/g, '').slice(0, 6); setCode(v); if (v.length === 6) verify(v); }} keyboardType="number-pad" autoComplete="one-time-code" placeholder="000000" maxLength={6} autoFocus onSubmitEditing={() => verify()} style={{ letterSpacing: 8, fontSize: 24, textAlign: 'center' }} />
         )}
         {error ? <ThemedText style={{ color: theme.danger }} accessibilityRole="alert">{error}</ThemedText> : null}
         {acct.error && !error ? <ThemedText style={{ color: theme.danger }}>{acct.error}</ThemedText> : null}
