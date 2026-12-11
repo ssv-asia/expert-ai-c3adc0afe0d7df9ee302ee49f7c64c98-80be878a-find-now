@@ -15,8 +15,8 @@ export function ViewSwitcher({ mode }: { mode: ViewMode }) {
   return (
     <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', backgroundColor: theme.backgroundElement, borderRadius: 12, padding: 2 }}>
       {VIEW_MODES.map((m) => (
-        <PressableScale key={m} onPress={() => setPref('view', m)} accessibilityRole="radio" accessibilityState={{ selected: mode === m }} accessibilityLabel={t('view.' + m)} hitSlop={4}
-          style={{ width: 34, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: mode === m ? theme.accent : 'transparent' }}>
+        <PressableScale key={m} onPress={() => setPref('view', m)} accessibilityRole="radio" accessibilityState={{ selected: mode === m }} accessibilityLabel={t('view.' + m)} hitSlop={6}
+          style={{ width: 38, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: mode === m ? theme.accent : 'transparent' }}>
           <SymbolView name={MODE_ICON[m]} size={16} tintColor={mode === m ? theme.onAccent : theme.textSecondary} />
         </PressableScale>
       ))}

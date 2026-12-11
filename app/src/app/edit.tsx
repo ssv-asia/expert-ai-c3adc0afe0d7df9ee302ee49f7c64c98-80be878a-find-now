@@ -152,12 +152,12 @@ export default function EditScreen() {
         options={{
           title: editing ? 'Edit' : 'New',
           headerLeft: () => (
-            <PressableScale onPress={() => router.back()}>
+            <PressableScale onPress={() => router.back()} style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: 8 }}>
               <Text style={{ color: theme.textSecondary, fontSize: 17 }}>{t('common.cancel')}</Text>
             </PressableScale>
           ),
           headerRight: () => (
-            <PressableScale onPress={save} disabled={saving}>
+            <PressableScale onPress={save} disabled={saving} style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: 8 }}>
               <Text style={{ color: '#3478F6', fontSize: 17, fontWeight: '700' }}>{t('common.save')}</Text>
             </PressableScale>
           ),

@@ -158,7 +158,7 @@ function SignedOut() {
           </View>
         ) : (
           <ThemedText type="small" themeColor="textSecondary">
-            No password to remember. If you already use Expert AI, use the same email and you are in. New here? The same step creates your account (and Expert AI membership). What is on this device is uploaded to the account.
+            No password to remember. Already have an account? Use the same email and you are in. New here? The same step creates your account. What is on this device is uploaded to the account.
           </ThemedText>
         )}
       </Card>

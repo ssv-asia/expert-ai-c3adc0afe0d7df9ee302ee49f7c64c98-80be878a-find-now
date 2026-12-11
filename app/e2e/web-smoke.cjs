@@ -84,10 +84,10 @@ const ok = (c, m) => { console.log(c ? 'PASS' : 'FAIL', m); if (!c) process.exit
   await page.getByText('Blue box').last().waitFor({ timeout: 10000 });
   ok(true, 'search by box code works');
   await page.getByText('Whole inventory').click();
-  await page.getByPlaceholder('Search everything').fill('wardrobe');
+  await page.locator('input[placeholder="Search"]:visible').first().fill('wardrobe');
   await page.getByText('Boxes & places').waitFor({ timeout: 10000 });
   ok(true, 'whole-inventory search groups results');
-  await page.getByPlaceholder('Search everything').fill('blue');
+  await page.locator('input[placeholder="Search"]:visible').first().fill('blue');
   await page.getByText('Blue box').last().click();
   await page.getByText('Blue box').last().waitFor();
 

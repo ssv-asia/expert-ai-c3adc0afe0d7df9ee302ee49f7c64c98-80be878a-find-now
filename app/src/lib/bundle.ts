@@ -44,12 +44,12 @@ export async function exportBackupZip(rootId: string | null): Promise<number> {
   files['inventory.json'] = strToU8(JSON.stringify(payload, null, 2));
   files['README.txt'] = strToU8(README);
   const zip = zipSync(files);
-  await shareBinaryFile(exportFileName(title, 'findnow.zip'), zip, 'application/zip', 'public.zip-archive');
+  await shareBinaryFile(exportFileName(title, 'boxy.zip'), zip, 'application/zip', 'public.zip-archive');
   if (rootId === null) await setLastBackup(Date.now());
   return nodes.length;
 }
 
-/** Import a backup zip, or a plain .findnow.json file. Returns how many nodes were added (0 if cancelled). */
+/** Import a backup zip, or a plain .boxy.json (or older .findnow.json) file. Returns how many nodes were added (0 if cancelled). */
 export async function importBackupFile(parentId: string | null): Promise<number> {
   const f = await pickFileBytes();
   if (!f) return 0;

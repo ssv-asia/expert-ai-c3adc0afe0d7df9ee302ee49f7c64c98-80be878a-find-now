@@ -88,7 +88,7 @@ export default function SearchScreen() {
             value={q}
             onChangeText={setQ}
             autoFocus
-            placeholder={scope && scopeNode ? `Search in ${scopeNode.name || 'here'}` : 'Search everything'}
+            placeholder={scope && scopeNode ? `Search in ${scopeNode.name || 'here'}` : 'Search'}
             placeholderTextColor={theme.textSecondary}
             autoCorrect={false}
             autoCapitalize="none"
@@ -102,7 +102,7 @@ export default function SearchScreen() {
             </PressableScale>
           ) : null}
         </View>
-        <PressableScale onPress={() => router.back()} accessibilityLabel="Cancel" haptic={false}>
+        <PressableScale onPress={() => router.back()} accessibilityLabel="Cancel" haptic={false} style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 4 }}>
           <Text style={{ color: theme.text, fontSize: 17, fontWeight: '500' }}>{t('common.cancel')}</Text>
         </PressableScale>
       </View>

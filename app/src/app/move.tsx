@@ -1,5 +1,5 @@
 import { useT } from '@/lib/i18n';
-import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { Redirect, Stack, router, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from '@/components/icon';
 import React, { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
@@ -36,12 +36,14 @@ export default function MoveScreen() {
     }
   };
 
+  // Opened from an old link or after the item was deleted: go home instead of showing an empty screen.
+  if (!id || node === null) return <Redirect href="/" />;
   return (
     <>
       <Stack.Screen
         options={{
           headerLeft: () => (
-            <PressableScale onPress={() => router.back()}>
+            <PressableScale onPress={() => router.back()} style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: 8 }}>
               <Text style={{ color: theme.accent, fontSize: 17 }}>{t('common.cancel')}</Text>
             </PressableScale>
           ),
