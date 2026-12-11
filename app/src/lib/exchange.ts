@@ -130,7 +130,7 @@ export async function shareInventoryJson(rootId: string | null, includePhotos: b
     }
   }
   const payload: ExportFile = { format: FORMAT, version: VERSION, exported_at: Date.now(), fields, nodes };
-  await writeAndShare(`${safeName(title)}.findnow.json`, JSON.stringify(payload), 'application/json', 'public.json');
+  await writeAndShare(`${safeName(title)}.boxy.json`, JSON.stringify(payload), 'application/json', 'public.json');
   if (rootId === null && includePhotos) await setLastBackup(Date.now());
   return nodes.length;
 }
@@ -294,6 +294,7 @@ export const LABEL_SIZES: Record<LabelSize, { title: string; w: number; h: numbe
 };
 
 export async function labelSpecFor(id: string): Promise<LabelSpec | null> {
+  if (!id) return null;
   const path = await getPath(id);
   const node = path[path.length - 1];
   if (!node) return null;

@@ -52,12 +52,14 @@ export async function getChildTagCounts(parentId: string | null): Promise<{ tag:
 }
 
 export async function getNode(id: string): Promise<NodeRow | null> {
+  if (!id) return null;
   const db = await getDb();
   return db.getFirstAsync<NodeRow>(`SELECT * FROM nodes WHERE id = ? AND ${LIVE}`, [id]);
 }
 
 /** Ancestors from the top-level node down to (and including) the node itself. */
 export async function getPath(id: string): Promise<NodeRow[]> {
+  if (!id) return [];
   const db = await getDb();
   const rows = await db.getAllAsync<NodeRow & { depth: number }>(
     `WITH RECURSIVE up(id, depth) AS (
@@ -197,6 +199,7 @@ export async function updateNode(id: string, patch: NodePatch) {
 
 /** Ids that are the node itself or any descendant (used to forbid moving into own subtree). */
 export async function subtreeIds(id: string): Promise<string[]> {
+  if (!id) return [];
   const db = await getDb();
   const rows = await db.getAllAsync<{ id: string }>(
     `WITH RECURSIVE down(id, depth) AS (

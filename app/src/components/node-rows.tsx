@@ -148,9 +148,10 @@ export function NodeRowView({ node, inv, mode, now, last }: { node: InvNode; inv
           </View>
           {mode !== 'compact' ? (
             <ThemedText themeColor="textSecondary" numberOfLines={1} style={{ fontSize: 14.5, lineHeight: 19 }}>
-              {t('row.modified', { when: timeAgo(node.updated_at) })}{counts && mode === 'list' ? '  ·  ' + counts : ''}
+              {t('row.modified', { when: timeAgo(node.updated_at) })}
             </ThemedText>
           ) : null}
+          {counts && mode === 'list' ? <ThemedText themeColor="textSecondary" numberOfLines={1} style={{ fontSize: 14.5, lineHeight: 19 }}>{counts}</ThemedText> : null}
           {mode === 'detailed' ? (
             <>
               {path ? <ThemedText themeColor="textSecondary" numberOfLines={1} style={{ fontSize: 13, lineHeight: 17 }}>{path}</ThemedText> : null}

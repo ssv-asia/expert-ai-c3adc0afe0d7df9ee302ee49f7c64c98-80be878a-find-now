@@ -1,4 +1,4 @@
-import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { Redirect, Stack, router, useLocalSearchParams } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { Switch } from '@/components/switch';
@@ -53,13 +53,15 @@ export default function LabelScreen() {
   const count = (batch?.length ?? 0) * copies;
   const stepBtn = { width: 36, height: 36, borderRadius: 18, backgroundColor: theme.backgroundSelected, alignItems: 'center' as const, justifyContent: 'center' as const };
 
+  // Opened from an old link or after the item was deleted: go home instead of showing an empty screen.
+  if (!id || (!all && node === null)) return <Redirect href="/" />;
   return (
     <>
       <Stack.Screen
         options={{
           title: all ? 'Labels for All Boxes' : 'QR Label',
           headerLeft: () => (
-            <PressableScale onPress={() => router.back()} style={{ paddingHorizontal: 16 }}>
+            <PressableScale onPress={() => router.back()} style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: 8 }}>
               <Text style={{ color: theme.text, fontSize: 17 }}>Done</Text>
             </PressableScale>
           ),

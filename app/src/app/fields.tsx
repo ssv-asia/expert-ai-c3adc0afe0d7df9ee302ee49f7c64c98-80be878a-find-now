@@ -35,7 +35,7 @@ export default function FieldsScreen() {
         options={{
           title: 'Fields',
           headerLeft: () => (
-            <PressableScale onPress={() => router.back()} style={{ paddingHorizontal: 16 }}>
+            <PressableScale onPress={() => router.back()} style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: 8 }}>
               <Text style={{ color: theme.text, fontSize: 17 }}>Done</Text>
             </PressableScale>
           ),

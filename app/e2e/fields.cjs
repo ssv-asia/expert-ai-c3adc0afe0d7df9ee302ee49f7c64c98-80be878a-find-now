@@ -64,7 +64,7 @@ fs.writeFileSync(seedPath, JSON.stringify({ format: 'findnow-inventory', version
 
   // search by a field value
   await page.getByLabel('Search', { exact: true }).last().click();
-  await page.getByPlaceholder(/Search in|Search everything/).fill('42');
+  await page.locator("input[placeholder^=Search]:visible").first().fill("42");
   await page.getByText('Box One').last().waitFor({ timeout: 10000 });
   ok((await page.getByText('Box Two').count()) === 0 || !(await page.getByText('Box Two').last().isVisible()), 'search for "42" finds Box One only');
   await page.getByText('Cancel', { exact: true }).last().click(); await settle();
