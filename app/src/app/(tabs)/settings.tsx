@@ -212,7 +212,7 @@ export default function SettingsScreen() {
                   ? acct.user.demo
                     ? 'Read-only demo library'
                     : acct.syncing ? 'Syncing…' : acct.error ? 'Needs attention' : `${acct.user.email} · ${acct.lastSyncAt ? `synced ${timeAgo(acct.lastSyncAt)}` : 'not synced yet'}`
-                  : 'Optional. Back up online, use more than one device, share with family.'
+                  : 'Back up online and share with family'
               }
               onPress={() => router.push('/account')}
             />

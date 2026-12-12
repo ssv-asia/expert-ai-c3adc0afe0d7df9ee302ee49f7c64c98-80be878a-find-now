@@ -282,15 +282,15 @@ export type LabelSpec = { id: string; name: string; path: string; code?: string 
 export type LabelSize = 'small' | 'medium' | 'large';
 export type LabelLayout = 'grid' | 'row' | 'single';
 export const LABEL_LAYOUTS: Record<LabelLayout, string> = {
-  grid: 'Sheet (grid)',
-  row: 'Strip (one per row)',
-  single: 'One per page',
+  grid: 'Grid',
+  row: 'Strip',
+  single: 'Single',
 };
 export type LabelOptions = { size: LabelSize; copies: number; layout?: LabelLayout };
 export const LABEL_SIZES: Record<LabelSize, { title: string; w: number; h: number; qr: number; name: number; path: number }> = {
-  small: { title: 'Small 62×29 mm', w: 62, h: 29, qr: 22, name: 11, path: 6.5 },
-  medium: { title: 'Medium 90×38 mm', w: 90, h: 38, qr: 30, name: 15, path: 8.5 },
-  large: { title: 'Large 100×60 mm', w: 100, h: 60, qr: 46, name: 20, path: 10 },
+  small: { title: 'Small', w: 62, h: 29, qr: 22, name: 11, path: 6.5 },
+  medium: { title: 'Medium', w: 90, h: 38, qr: 30, name: 15, path: 8.5 },
+  large: { title: 'Large', w: 100, h: 60, qr: 46, name: 20, path: 10 },
 };
 
 export async function labelSpecFor(id: string): Promise<LabelSpec | null> {
