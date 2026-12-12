@@ -55,6 +55,7 @@ jobs:
           node e2e/themes.cjs
           node e2e/filters.cjs
           node e2e/rename.cjs
+          node e2e/select.cjs
           node e2e/cutout-edit.cjs
           node e2e/repeat-visit.cjs
           ML_TEST_IMAGE=e2e/fixtures/dog.jpg node e2e/ml.cjs

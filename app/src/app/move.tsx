@@ -11,16 +11,19 @@ import { useQuery } from '@/db';
 import { getNode, getPath, listChildren, moveNode, pathLabel, subtreeIds } from '@/db/nodes';
 import { useTheme } from '@/hooks/use-theme';
 import { dialog } from '@/lib/dialog';
+import { selection } from '@/lib/selection';
 
 /** Pick a destination by drilling down; "Move Here" confirms the current level. */
 export default function MoveScreen() {
   const t = useT();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id: rawId } = useLocalSearchParams<{ id: string }>();
+  const ids = (rawId ?? '').split(',').filter(Boolean);
+  const id = ids[0];
   const theme = useTheme();
   const [dest, setDest] = useState<string | null>(null);
 
   const { data: node } = useQuery(() => getNode(id), [id]);
-  const { data: blocked } = useQuery(() => subtreeIds(id), [id]);
+  const { data: blocked } = useQuery(async () => (await Promise.all(ids.map((x) => subtreeIds(x)))).flat(), [rawId]);
   const { data: here } = useQuery(() => listChildren(dest), [dest]);
   const { data: destPath } = useQuery(() => (dest ? getPath(dest) : Promise.resolve([])), [dest]);
 
@@ -29,7 +32,8 @@ export default function MoveScreen() {
 
   const confirm = async () => {
     try {
-      await moveNode(id, dest);
+      for (const x of ids) await moveNode(x, dest);
+      selection.clear();
       router.back();
     } catch (e) {
       dialog('Cannot move', e instanceof Error ? e.message : String(e));
@@ -52,7 +56,7 @@ export default function MoveScreen() {
       <View style={{ flex: 1, backgroundColor: theme.background }}>
         <View style={{ padding: 16, gap: 4 }}>
           <ThemedText themeColor="textSecondary" type="small">
-            MOVING “{node?.name || 'Untitled'}” TO
+            {ids.length > 1 ? `MOVING ${ids.length} ENTRIES TO` : `MOVING “${node?.name || 'Untitled'}” TO`}
           </ThemedText>
           <ThemedText type="smallBold" style={{ fontSize: 17 }}>
             {dest ? pathLabel(destPath ?? []) : 'Top level'}

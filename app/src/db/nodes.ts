@@ -1,6 +1,6 @@
 import * as Crypto from 'expo-crypto';
 
-import { deletePhotoFile } from '@/lib/photos';
+import { deletePhotoFile, readPhotoBase64, writePhotoFromBase64 } from '@/lib/photos';
 
 import { getMeId, logEvent } from './activity';
 import { assignCodeWith } from './codes';
@@ -324,4 +324,30 @@ export async function search(
     [...args, q, `${q}%`],
   );
   return Promise.all(nodes.map(async (node) => ({ node, path: await getPath(node.id) })));
+}
+
+/** A copy of an item or box, with everything inside it. The copy sits right next to the original. Returns the new top id. */
+export async function duplicateNode(id: string): Promise<string | null> {
+  const src = await getNode(id);
+  if (!src) return null;
+  const copyOne = async (n: NodeRow, parent: string | null, rename: boolean): Promise<string> => {
+    const tags = await getTags(n.id);
+    // Each node owns its picture files (editing one deletes the old file), so a copy gets its own.
+    const dup = async (rel: string | null) => {
+      if (!rel) return null;
+      try { const b = await readPhotoBase64(rel); return b ? await writePhotoFromBase64(b, rel.endsWith('.png') ? 'png' : 'jpg') : null; } catch { return null; }
+    };
+    const [photo, cut] = [await dup(n.photo_uri), await dup(n.cutout_uri)];
+    const made = await createNode(
+      { parent_id: parent, kind: n.kind, name: rename ? `${n.name || 'Untitled'} copy` : n.name, notes: n.notes, photo_uri: photo, cutout_uri: cut, qty: n.qty, tags },
+      { silent: true },
+    );
+    if (n.color || n.expires_at) await updateNode(made.id, { color: n.color, expires_at: n.expires_at });
+    const kids = await listChildren(n.id);
+    for (const k of kids) await copyOne(k, made.id, false);
+    return made.id;
+  };
+  const newId = await copyOne(src, src.parent_id, true);
+  notifyDataChanged();
+  return newId;
 }

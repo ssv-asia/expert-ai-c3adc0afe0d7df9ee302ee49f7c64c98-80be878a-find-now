@@ -16,7 +16,8 @@ import { usePhotoUri } from '@/lib/photos';
 import { timeAgo } from '@/lib/time';
 import { dialog } from '@/lib/dialog';
 import { toast } from '@/lib/toast';
-import { deleteNode, restoreNodes, updateNode } from '@/db/nodes';
+import { selection, useSelection } from '@/lib/selection';
+import { deleteNode, duplicateNode, restoreNodes, updateNode } from '@/db/nodes';
 
 const LENT = '#F08A00';
 
@@ -85,6 +86,8 @@ export function nodeMenu(node: InvNode, t: (k: string, v?: Record<string, string
   dialog(name, undefined, [
     { text: t('menu.open'), onPress: () => openNode(node.id) },
     ...(onRename ? [{ text: t('menu.rename'), onPress: onRename }] : []),
+    { text: t('menu.select'), onPress: () => selection.start(node.id) },
+    { text: t('menu.duplicate'), onPress: async () => { await duplicateNode(node.id); toast(t('toast.duplicated', { name })); } },
     { text: t('node.edit'), onPress: () => router.push({ pathname: '/edit', params: { id: node.id } }) },
     { text: t('node.move'), onPress: () => router.push({ pathname: '/move', params: { id: node.id } }) },
     { text: t('node.label'), onPress: () => router.push({ pathname: '/label', params: { id: node.id } }) },
@@ -112,6 +115,9 @@ export function NodeRowView({ node, inv, mode, now, last }: { node: InvNode; inv
     const v = draft.trim();
     if (save && v && v !== node.name) updateNode(node.id, { name: v });
   };
+  const sel = useSelection();
+  const selecting = sel.active;
+  const picked = sel.ids.includes(node.id);
   const flagFor = useFlag();
   const countsText = useCountsText();
   const flag = flagFor(node, now);
@@ -121,8 +127,10 @@ export function NodeRowView({ node, inv, mode, now, last }: { node: InvNode; inv
   const prev = mode === 'detailed' && node.kind !== 'item' ? previewNames(inv, node, 4) : null;
   return (
     <View style={[styles.row, { paddingVertical: mode === 'compact' ? 8 : 14, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderBottomColor: theme.border }]}>
+      {selecting ? (picked ? <SymbolView name="checkmark.circle.fill" size={24} tintColor={theme.accent} /> : <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: theme.textSecondary }} />) : null}
       <PressableScale
-        onPress={() => openNode(node.id)}
+        onPress={() => (selecting ? selection.toggle(node.id) : openNode(node.id))}
+        onLongPress={() => (selecting ? selection.toggle(node.id) : selection.start(node.id))}
         scaleTo={0.99}
         accessibilityLabel={`${node.name || 'Untitled'}${node.code ? ', ' + node.code : ''}${counts ? ', ' + counts : ''}`}
         style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
@@ -169,10 +177,10 @@ export function NodeRowView({ node, inv, mode, now, last }: { node: InvNode; inv
         </View>
         {mode === 'compact' && counts ? <ThemedText themeColor="textSecondary" style={{ fontSize: 13 }} numberOfLines={1}>{counts}</ThemedText> : null}
       </PressableScale>
-      {node.kind !== 'item' ? <SymbolView name="shippingbox" size={22} tintColor={theme.textSecondary} /> : null}
-      <PressableScale onPress={() => nodeMenu(node, t, () => setTimeout(startRename, 220))} accessibilityLabel={t('menu.more', { name: node.name || 'Untitled' })} hitSlop={8} style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}>
+      {selecting ? null : node.kind !== 'item' ? <SymbolView name="shippingbox" size={22} tintColor={theme.textSecondary} /> : null}
+      {selecting ? null : <PressableScale onPress={() => nodeMenu(node, t, () => setTimeout(startRename, 220))} accessibilityLabel={t('menu.more', { name: node.name || 'Untitled' })} hitSlop={8} style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}>
         <SymbolView name="ellipsis" size={20} tintColor={theme.text} />
-      </PressableScale>
+      </PressableScale>}
     </View>
   );
 }
