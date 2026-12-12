@@ -136,7 +136,7 @@ function SignedOut() {
         <ThemedText themeColor="textSecondary">
           {nonce
             ? `We sent a six-digit code to ${email.trim()}. It works for ten minutes.`
-            : 'Optional. An account backs your library up online, keeps your phones and computers in step, and lets you share a library with family. Everything also works without one.'}
+            : 'Back up online, use all your devices, share with family. Boxy works fine without it.'}
         </ThemedText>
       </View>
       <Card>

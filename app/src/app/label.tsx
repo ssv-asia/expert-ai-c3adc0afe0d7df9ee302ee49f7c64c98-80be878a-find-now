@@ -95,6 +95,7 @@ export default function LabelScreen() {
               <Chip key={k} label={LABEL_SIZES[k].title} selected={size === k} onPress={() => setSize(k)} />
             ))}
           </View>
+          <Text style={{ color: theme.textSecondary, fontSize: 13, marginTop: 6 }}>{LABEL_SIZES[size].w} × {LABEL_SIZES[size].h} mm</Text>
         </View>
 
         <View>
