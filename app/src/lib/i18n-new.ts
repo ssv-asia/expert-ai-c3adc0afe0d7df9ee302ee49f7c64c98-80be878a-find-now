@@ -46,4 +46,6 @@ export const NEW_EN: Dict = {
   'obx.8.body': 'It takes five seconds. Or look around a ready-made demo first. You can replay this guide any time in Settings.',
   'home.empty.lent': 'Nothing lent out',
   'label.missingTitle': 'This box is not on this device yet', 'label.missingBody': 'Sign in with the account that owns this box and it will open right here.', 'label.signIn': 'Sign in', 'label.home': 'Go to my boxes',
+  'menu.duplicate': 'Duplicate', 'menu.select': 'Select', 'toast.duplicated': 'Copied “{name}”',
+  'sel.count': '{n} selected', 'sel.move': 'Move', 'sel.delete': 'Delete', 'sel.done': 'Done', 'toast.deletedN': 'Deleted {n} entries', 'sel.all': 'All',
 };

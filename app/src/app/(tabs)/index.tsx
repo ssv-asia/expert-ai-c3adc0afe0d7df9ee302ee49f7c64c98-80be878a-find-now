@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BackupReminder } from '@/components/backup-reminder';
+import { SelectionBar } from '@/components/selection-bar';
 import { SymbolView } from '@/components/icon';
 import { NodeGrid, openNode } from '@/components/node-views';
 import { NodeRowList, SmallGrid, SmallThumb } from '@/components/node-rows';
@@ -208,6 +209,7 @@ export default function HomeScreen() {
       {bottomSearch ? (
         <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingBottom: insets.bottom + 12, paddingTop: 14, paddingHorizontal: 16, backgroundColor: theme.background + 'EE' }}>{searchRow}</View>
       ) : null}
+      <SelectionBar />
       <FilterSheet visible={filterOpen} onClose={() => setFilterOpen(false)} value={filters} onChange={setFilters} tags={tagList} counts={counts} />
       <SortSheet visible={sortOpen} onClose={() => setSortOpen(false)} />
     </View>
